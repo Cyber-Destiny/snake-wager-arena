@@ -107,7 +107,7 @@ export const listMatches = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) throw new Error(error.message);
-    return hydrateMatches(supabase, data ?? []);
+    return hydrateMatches(supabase, data ?? [], userId);
   });
 
 export const createMatch = createServerFn({ method: "POST" })
@@ -169,7 +169,7 @@ export const createMatch = createServerFn({ method: "POST" })
     });
 
     const { data: row } = await supabase.from("matches").select("*").eq("id", matchId).single();
-    const [hydrated] = await hydrateMatches(supabase, [row]);
+    const [hydrated] = await hydrateMatches(supabase, [row], userId);
     return hydrated;
   });
 
@@ -224,7 +224,7 @@ export const joinMatch = createServerFn({ method: "POST" })
     });
 
     const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
-    const [hydrated] = await hydrateMatches(supabase, [row]);
+    const [hydrated] = await hydrateMatches(supabase, [row], userId);
     return hydrated;
   });
 
@@ -252,7 +252,7 @@ export const finishMatch = createServerFn({ method: "POST" })
     if (!match) throw new Error("Match not found");
     if (match.status === "completed") {
       const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
-      const [hydrated] = await hydrateMatches(supabase, [row]);
+      const [hydrated] = await hydrateMatches(supabase, [row], userId);
       return hydrated;
     }
     if (match.host_id !== userId && match.opponent_id !== userId) throw new Error("Not a participant");
@@ -322,7 +322,7 @@ export const finishMatch = createServerFn({ method: "POST" })
     }
 
     const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
-    const [hydrated] = await hydrateMatches(supabase, [row]);
+    const [hydrated] = await hydrateMatches(supabase, [row], userId);
     return hydrated;
   });
 
