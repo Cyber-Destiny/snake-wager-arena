@@ -9,7 +9,7 @@ import { ngn, prizePool } from "@/lib/format";
 
 const searchSchema = z.object({ code: z.string().optional() });
 
-export const Route = createFileRoute("/join")({
+export const Route = createFileRoute("/_authenticated/join")({
   validateSearch: searchSchema,
   head: () => ({ meta: [{ title: "Join Duel — Snake Duel" }] }),
   component: JoinPage,
