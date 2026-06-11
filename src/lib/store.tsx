@@ -108,10 +108,31 @@ export function useStore() {
   const markAllReadSrv = useServerFn(markAllNotificationsRead);
 
   const meQ = useQuery({ queryKey: ["me"], queryFn: () => getMeFn() });
-  const matchesQ = useQuery({ queryKey: ["matches"], queryFn: () => listMatchesFn(), refetchInterval: 5000 });
+  const matchesQ = useQuery({ queryKey: ["matches"], queryFn: () => listMatchesFn(), refetchInterval: 4000 });
   const txQ = useQuery({ queryKey: ["transactions"], queryFn: () => listTransactionsFn() });
   const lbQ = useQuery({ queryKey: ["leaderboard"], queryFn: () => getLeaderboardFn() });
   const notifQ = useQuery({ queryKey: ["notifications"], queryFn: () => listNotificationsFn() });
+
+  // Realtime: invalidate matches/notifications when DB changes.
+  useEffect(() => {
+    const ch = supabase
+      .channel("app-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "matches" }, () => {
+        qc.invalidateQueries({ queryKey: ["matches"] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, () => {
+        qc.invalidateQueries({ queryKey: ["notifications"] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "wallets" }, () => {
+        qc.invalidateQueries({ queryKey: ["me"] });
+        qc.invalidateQueries({ queryKey: ["transactions"] });
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [qc]);
+
 
   const user: User = meQ.data
     ? {
