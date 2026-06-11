@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { ArrowLeft, Shield, Check, X, RefreshCw, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Shield, Check, X, RefreshCw, AlertTriangle, CircleAlert, CircleCheck } from "lucide-react";
 import { toast } from "sonner";
 import { MobileFrame, SectionLabel } from "@/components/shell";
 import {
@@ -29,6 +29,7 @@ function AdminPage() {
 
   const statusQ = useQuery({ queryKey: ["isAdmin"], queryFn: () => getStatus() });
   const isAdmin = !!statusQ.data?.isAdmin;
+  const currentRoles = statusQ.data?.roles?.length ? statusQ.data.roles.join(", ") : "No role assigned";
 
   const dispQ = useQuery({
     queryKey: ["admin", "disputes"],
@@ -61,7 +62,8 @@ function AdminPage() {
         await qc.invalidateQueries({ queryKey: ["isAdmin"] });
         await statusQ.refetch();
       } else {
-        toast.error("An admin already exists");
+        await statusQ.refetch();
+        toast.error("Admin role was not granted because an admin already exists");
       }
     },
     onError: (e: any) => toast.error(e?.message ?? "Failed to claim admin"),
@@ -86,6 +88,7 @@ function AdminPage() {
             <p className="mt-2 text-sm text-muted-foreground">
               You don't have admin privileges. If no admin exists yet, you can claim the role as the first user.
             </p>
+            <RoleStatus status={statusQ.data} claimError={claimMut.error} claimResult={claimMut.data} isClaiming={claimMut.isPending} />
             <button
               onClick={() => claimMut.mutate()}
               disabled={claimMut.isPending}
@@ -106,6 +109,16 @@ function AdminPage() {
     <MobileFrame withNav={false}>
       <div className="space-y-6 px-5 py-6">
         <Header />
+
+        <div className="rounded-2xl border border-primary/25 bg-primary/10 p-4">
+          <div className="flex items-center gap-2 text-primary">
+            <CircleCheck className="size-4" />
+            <p className="text-sm font-bold">Admin access active</p>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Current role state: {currentRoles} · @{statusQ.data?.username ?? "player"}
+          </p>
+        </div>
 
         <section>
           <SectionLabel>Pending disputes ({pending.length})</SectionLabel>
@@ -185,6 +198,47 @@ function AdminPage() {
         )}
       </div>
     </MobileFrame>
+  );
+}
+
+function RoleStatus({
+  status,
+  claimError,
+  claimResult,
+  isClaiming,
+}: {
+  status: any;
+  claimError: unknown;
+  claimResult: any;
+  isClaiming: boolean;
+}) {
+  const roles = status?.roles?.length ? status.roles.join(", ") : "No role assigned";
+  const claimMessage = isClaiming
+    ? "Claim request is running…"
+    : claimError
+      ? claimError instanceof Error
+        ? claimError.message
+        : "Claim failed"
+      : claimResult?.granted === false
+        ? "Claim failed: an admin already exists."
+        : status?.adminExists
+          ? "An admin account already exists."
+          : "No admin exists yet; this account can claim it.";
+  const isFailure = !!claimError || claimResult?.granted === false;
+
+  return (
+    <div className="mt-4 rounded-xl border border-border bg-muted/20 p-3 text-left">
+      <div className="flex items-start gap-2">
+        {isFailure ? <CircleAlert className="mt-0.5 size-4 text-danger" /> : <CircleCheck className="mt-0.5 size-4 text-primary" />}
+        <div>
+          <p className="text-xs font-bold">Current role: {roles}</p>
+          <p className="mt-1 break-words text-[11px] text-muted-foreground">
+            Signed in as @{status?.username ?? "player"}{status?.email ? ` · ${status.email}` : ""}
+          </p>
+          <p className={`mt-2 text-[11px] font-semibold ${isFailure ? "text-danger" : "text-primary"}`}>{claimMessage}</p>
+        </div>
+      </div>
+    </div>
   );
 }
 
