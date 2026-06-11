@@ -55,14 +55,16 @@ function AdminPage() {
 
   const claimMut = useMutation({
     mutationFn: () => claim(),
-    onSuccess: (res: any) => {
+    onSuccess: async (res: any) => {
       if (res?.granted) {
         toast.success("Admin role granted");
-        qc.invalidateQueries({ queryKey: ["isAdmin"] });
+        await qc.invalidateQueries({ queryKey: ["isAdmin"] });
+        await statusQ.refetch();
       } else {
         toast.error("An admin already exists");
       }
     },
+    onError: (e: any) => toast.error(e?.message ?? "Failed to claim admin"),
   });
 
   if (statusQ.isLoading) {
