@@ -29,9 +29,9 @@ function JoinPage() {
   const open = state.matches.filter((m) => m.status === "open" && m.hostId !== state.user.id);
   const previewMatch = state.matches.find((m) => m.id.toUpperCase() === code.toUpperCase());
 
-  const onJoin = (id: string) => {
+  const onJoin = async (id: string) => {
     setError(null);
-    const m = joinMatch(id);
+    const m = await joinMatch(id);
     if (!m) {
       setError("Could not join. Check the code or your wallet balance.");
       return;

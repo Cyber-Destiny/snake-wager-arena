@@ -28,10 +28,17 @@ function CreatePage() {
   const finalStake = custom ? Math.max(50, Math.min(1000000, Number(custom) || 0)) : stake;
   const insufficient = finalStake > state.user.walletBalance;
 
-  const onCreate = () => {
-    if (insufficient || finalStake < 50) return;
-    const m = createMatch(finalStake, visibility);
-    navigate({ to: "/match/$id", params: { id: m.id } });
+  const [busy, setBusy] = useState(false);
+  const onCreate = async () => {
+    if (insufficient || finalStake < 50 || busy) return;
+    setBusy(true);
+    try {
+      const m = await createMatch(finalStake, visibility);
+      navigate({ to: "/match/$id", params: { id: m.id } });
+    } catch (e: any) {
+      alert(e?.message ?? "Could not create duel");
+      setBusy(false);
+    }
   };
 
   return (
