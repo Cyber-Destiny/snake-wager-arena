@@ -358,9 +358,10 @@ export const submitMatchResult = createServerFn({ method: "POST" })
     const seed = seedFromString(match.server_seed as string);
     const verified = replay(seed, data.inputs as Input[]);
 
-    const patch: Record<string, unknown> = isHost
-      ? { host_score: verified.score, host_inputs: data.inputs, status: "live", started_at: match.started_at ?? new Date().toISOString() }
-      : { opponent_score: verified.score, opponent_inputs: data.inputs, status: "live", started_at: match.started_at ?? new Date().toISOString() };
+    const startedAt = match.started_at ?? new Date().toISOString();
+    const patch = isHost
+      ? { host_score: verified.score, host_inputs: data.inputs as any, status: "live" as const, started_at: startedAt }
+      : { opponent_score: verified.score, opponent_inputs: data.inputs as any, status: "live" as const, started_at: startedAt };
 
     const { error: updErr } = await supabaseAdmin.from("matches").update(patch).eq("id", match.id);
     if (updErr) throw new Error(updErr.message);
