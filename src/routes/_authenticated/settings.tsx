@@ -68,11 +68,25 @@ function SettingsPage() {
 
         <section>
           <SectionLabel>Account</SectionLabel>
-          <button onClick={logout} className="flex w-full items-center justify-between rounded-xl border border-danger/30 bg-danger/10 p-4 text-danger">
-            <span className="flex items-center gap-3 text-sm font-bold">
-              <LogOut className="size-4" /> Log out
-            </span>
-          </button>
+          <div className="space-y-2">
+            <Link
+              to="/admin"
+              className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/20 p-4"
+            >
+              <span className="flex items-center gap-3 text-sm font-bold">
+                <ShieldCheck className="size-4 text-secondary" />
+                {adminQ.data?.isAdmin ? "Admin dashboard" : "Admin access"}
+              </span>
+              <span className="text-mono text-[10px] uppercase text-muted-foreground">
+                {adminQ.data?.isAdmin ? "Open" : "Claim"}
+              </span>
+            </Link>
+            <button onClick={logout} className="flex w-full items-center justify-between rounded-xl border border-danger/30 bg-danger/10 p-4 text-danger">
+              <span className="flex items-center gap-3 text-sm font-bold">
+                <LogOut className="size-4" /> Log out
+              </span>
+            </button>
+          </div>
         </section>
       </div>
     </MobileFrame>
