@@ -14,16 +14,229 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      matches: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          host_id: string
+          host_score: number | null
+          id: string
+          opponent_id: string | null
+          opponent_score: number | null
+          server_seed: string
+          stake_kobo: number
+          started_at: string | null
+          status: Database["public"]["Enums"]["match_status"]
+          visibility: Database["public"]["Enums"]["match_visibility"]
+          winner_id: string | null
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          host_id: string
+          host_score?: number | null
+          id: string
+          opponent_id?: string | null
+          opponent_score?: number | null
+          server_seed: string
+          stake_kobo: number
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["match_status"]
+          visibility?: Database["public"]["Enums"]["match_visibility"]
+          winner_id?: string | null
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          host_id?: string
+          host_score?: number | null
+          id?: string
+          opponent_id?: string | null
+          opponent_score?: number | null
+          server_seed?: string
+          stake_kobo?: number
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["match_status"]
+          visibility?: Database["public"]["Enums"]["match_visibility"]
+          winner_id?: string | null
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          read: boolean
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          read?: boolean
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          read?: boolean
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_seed: string
+          created_at: string
+          email: string | null
+          full_name: string | null
+          id: string
+          phone: string | null
+          updated_at: string
+          username: string
+        }
+        Insert: {
+          avatar_seed: string
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id: string
+          phone?: string | null
+          updated_at?: string
+          username: string
+        }
+        Update: {
+          avatar_seed?: string
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          phone?: string | null
+          updated_at?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      transactions: {
+        Row: {
+          amount_kobo: number
+          created_at: string
+          id: string
+          match_id: string | null
+          note: string | null
+          status: Database["public"]["Enums"]["tx_status"]
+          type: Database["public"]["Enums"]["tx_type"]
+          user_id: string
+        }
+        Insert: {
+          amount_kobo: number
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          note?: string | null
+          status?: Database["public"]["Enums"]["tx_status"]
+          type: Database["public"]["Enums"]["tx_type"]
+          user_id: string
+        }
+        Update: {
+          amount_kobo?: number
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          note?: string | null
+          status?: Database["public"]["Enums"]["tx_status"]
+          type?: Database["public"]["Enums"]["tx_type"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_stats: {
+        Row: {
+          losses: number
+          total_winnings_kobo: number
+          updated_at: string
+          user_id: string
+          win_streak: number
+          wins: number
+        }
+        Insert: {
+          losses?: number
+          total_winnings_kobo?: number
+          updated_at?: string
+          user_id: string
+          win_streak?: number
+          wins?: number
+        }
+        Update: {
+          losses?: number
+          total_winnings_kobo?: number
+          updated_at?: string
+          user_id?: string
+          win_streak?: number
+          wins?: number
+        }
+        Relationships: []
+      }
+      wallets: {
+        Row: {
+          balance_kobo: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          balance_kobo?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          balance_kobo?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "moderator" | "user"
+      match_status: "open" | "ready" | "live" | "completed" | "cancelled"
+      match_visibility: "public" | "private"
+      tx_status: "pending" | "completed" | "failed"
+      tx_type: "deposit" | "withdraw" | "stake" | "prize" | "fee" | "refund"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +363,12 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "moderator", "user"],
+      match_status: ["open", "ready", "live", "completed", "cancelled"],
+      match_visibility: ["public", "private"],
+      tx_status: ["pending", "completed", "failed"],
+      tx_type: ["deposit", "withdraw", "stake", "prize", "fee", "refund"],
+    },
   },
 } as const
