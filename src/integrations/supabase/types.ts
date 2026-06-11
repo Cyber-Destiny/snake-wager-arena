@@ -14,6 +14,56 @@ export type Database = {
   }
   public: {
     Tables: {
+      disputes: {
+        Row: {
+          admin_note: string | null
+          created_at: string
+          evidence: string | null
+          id: string
+          match_id: string
+          reason: string
+          reporter_id: string
+          resolved_at: string | null
+          resolver_id: string | null
+          status: Database["public"]["Enums"]["dispute_status"]
+          updated_at: string
+        }
+        Insert: {
+          admin_note?: string | null
+          created_at?: string
+          evidence?: string | null
+          id?: string
+          match_id: string
+          reason: string
+          reporter_id: string
+          resolved_at?: string | null
+          resolver_id?: string | null
+          status?: Database["public"]["Enums"]["dispute_status"]
+          updated_at?: string
+        }
+        Update: {
+          admin_note?: string | null
+          created_at?: string
+          evidence?: string | null
+          id?: string
+          match_id?: string
+          reason?: string
+          reporter_id?: string
+          resolved_at?: string | null
+          resolver_id?: string | null
+          status?: Database["public"]["Enums"]["dispute_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "disputes_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       matches: {
         Row: {
           completed_at: string | null
@@ -229,6 +279,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_first_admin: { Args: never; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -239,6 +290,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
+      dispute_status: "pending" | "upheld" | "rejected" | "refunded"
       match_status: "open" | "ready" | "live" | "completed" | "cancelled"
       match_visibility: "public" | "private"
       tx_status: "pending" | "completed" | "failed"
@@ -371,6 +423,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "moderator", "user"],
+      dispute_status: ["pending", "upheld", "rejected", "refunded"],
       match_status: ["open", "ready", "live", "completed", "cancelled"],
       match_visibility: ["public", "private"],
       tx_status: ["pending", "completed", "failed"],
