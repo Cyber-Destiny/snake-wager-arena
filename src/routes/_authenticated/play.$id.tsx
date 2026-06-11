@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/play/$id")({
 
 function PlayPage() {
   const { id } = Route.useParams();
-  const { state, submitMatchResult } = useStore();
+  const { state } = useStore();
   const match = state.matches.find((m) => m.id === id);
   const navigate = useNavigate();
 
