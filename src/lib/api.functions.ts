@@ -54,36 +54,45 @@ export const updateUsername = createServerFn({ method: "POST" })
   });
 
 // ============ MATCHES ============
-const mapMatch = (m: any, hostProfile?: any, oppProfile?: any) => ({
-  id: m.id,
-  hostId: m.host_id,
-  hostName: hostProfile?.username ? `@${hostProfile.username}` : "@player",
-  hostAvatarSeed: hostProfile?.avatar_seed ?? m.host_id?.slice(0, 8) ?? "x",
-  opponentId: m.opponent_id ?? undefined,
-  opponentName: oppProfile?.username ? `@${oppProfile.username}` : undefined,
-  opponentAvatarSeed: oppProfile?.avatar_seed ?? undefined,
-  stake: toNaira(m.stake_kobo),
-  status: m.status as "open" | "ready" | "live" | "completed" | "cancelled",
-  visibility: m.visibility as "public" | "private",
-  hostScore: m.host_score ?? undefined,
-  opponentScore: m.opponent_score ?? undefined,
-  winnerId: m.winner_id ?? undefined,
-  createdAt: new Date(m.created_at).getTime(),
-});
+const mapMatch = (m: any, hostProfile?: any, oppProfile?: any, viewerId?: string) => {
+  const isParticipant = viewerId && (m.host_id === viewerId || m.opponent_id === viewerId);
+  return {
+    id: m.id,
+    hostId: m.host_id,
+    hostName: hostProfile?.username ? `@${hostProfile.username}` : "@player",
+    hostAvatarSeed: hostProfile?.avatar_seed ?? m.host_id?.slice(0, 8) ?? "x",
+    opponentId: m.opponent_id ?? undefined,
+    opponentName: oppProfile?.username ? `@${oppProfile.username}` : undefined,
+    opponentAvatarSeed: oppProfile?.avatar_seed ?? undefined,
+    stake: toNaira(m.stake_kobo),
+    status: m.status as "open" | "ready" | "live" | "completed" | "cancelled",
+    visibility: m.visibility as "public" | "private",
+    hostScore: m.host_score ?? undefined,
+    opponentScore: m.opponent_score ?? undefined,
+    winnerId: m.winner_id ?? undefined,
+    createdAt: new Date(m.created_at).getTime(),
+    // Seed is only revealed to participants — anyone with the seed can predict food positions.
+    serverSeed: isParticipant ? (m.server_seed as string) : undefined,
+    hostSubmitted: m.host_score != null,
+    opponentSubmitted: m.opponent_score != null,
+  };
+};
 
-async function hydrateMatches(supabase: any, matches: any[]) {
+async function hydrateMatches(supabase: any, matches: any[], viewerId?: string) {
   const ids = new Set<string>();
   for (const m of matches) {
     if (m.host_id) ids.add(m.host_id);
     if (m.opponent_id) ids.add(m.opponent_id);
   }
-  if (ids.size === 0) return matches.map((m) => mapMatch(m));
+  if (ids.size === 0) return matches.map((m) => mapMatch(m, undefined, undefined, viewerId));
   const { data: profiles } = await supabase
     .from("profiles")
     .select("id, username, avatar_seed")
     .in("id", Array.from(ids));
   const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
-  return matches.map((m) => mapMatch(m, byId.get(m.host_id), m.opponent_id ? byId.get(m.opponent_id) : undefined));
+  return matches.map((m) =>
+    mapMatch(m, byId.get(m.host_id), m.opponent_id ? byId.get(m.opponent_id) : undefined, viewerId),
+  );
 }
 
 export const listMatches = createServerFn({ method: "GET" })
