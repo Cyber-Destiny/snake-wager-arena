@@ -1,12 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import {
   getMe,
   updateUsername,
   listMatches,
   createMatch as createMatchFn,
   joinMatch as joinMatchFn,
+  cancelMatch as cancelMatchFn,
   submitMatchResult as submitMatchResultFn,
   listTransactions,
   deposit as depositFn,
