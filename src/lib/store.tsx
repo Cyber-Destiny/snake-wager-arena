@@ -172,9 +172,12 @@ export function useStore() {
         return null;
       }
     },
-    finishMatch: async (matchId: string, hostScore: number, opponentScore: number): Promise<Match | undefined> => {
+    submitMatchResult: async (
+      matchId: string,
+      inputs: Array<{ t: number; d: "U" | "D" | "L" | "R" }>,
+    ): Promise<Match | undefined> => {
       try {
-        const m = (await finishMatchSrv({ data: { matchId, hostScore, opponentScore } })) as Match;
+        const m = (await submitResultSrv({ data: { matchId, inputs } })) as Match;
         invalidateAll();
         return m;
       } catch {
