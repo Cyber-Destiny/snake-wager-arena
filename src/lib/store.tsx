@@ -51,6 +51,9 @@ export type Match = {
   hostScore?: number;
   opponentScore?: number;
   winnerId?: string;
+  serverSeed?: string;
+  hostSubmitted?: boolean;
+  opponentSubmitted?: boolean;
 };
 
 export type LeaderboardEntry = {
