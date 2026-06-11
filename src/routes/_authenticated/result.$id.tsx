@@ -15,10 +15,6 @@ export const Route = createFileRoute("/_authenticated/result/$id")({
   component: ResultPage,
 });
 
-export const Route = createFileRoute("/_authenticated/result/$id")({
-  head: ({ params }) => ({ meta: [{ title: `Result ${params.id}` }] }),
-  component: ResultPage,
-});
 
 function ResultPage() {
   const { id } = Route.useParams();
