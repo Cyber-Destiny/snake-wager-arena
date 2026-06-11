@@ -228,6 +228,49 @@ export const joinMatch = createServerFn({ method: "POST" })
     return hydrated;
   });
 
+export const cancelMatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { matchId: string }) =>
+    z.object({ matchId: z.string().min(4).max(40) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: match } = await supabaseAdmin
+      .from("matches")
+      .select("*")
+      .eq("id", data.matchId.toUpperCase())
+      .maybeSingle();
+    if (!match) throw new Error("Match not found");
+    if (match.host_id !== userId) throw new Error("Only the host can cancel");
+    if (match.status !== "open") throw new Error("Match can no longer be cancelled");
+
+    const { error: updErr } = await supabaseAdmin
+      .from("matches")
+      .update({ status: "cancelled", completed_at: new Date().toISOString() })
+      .eq("id", match.id)
+      .eq("status", "open");
+    if (updErr) throw new Error(updErr.message);
+
+    // Refund host
+    const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", userId).maybeSingle();
+    await supabaseAdmin
+      .from("wallets")
+      .update({ balance_kobo: (w?.balance_kobo ?? 0) + match.stake_kobo })
+      .eq("user_id", userId);
+    await supabaseAdmin.from("transactions").insert({
+      user_id: userId,
+      type: "refund",
+      amount_kobo: match.stake_kobo,
+      status: "completed",
+      note: `${match.id} (cancelled)`,
+      match_id: match.id,
+    });
+    return { ok: true };
+  });
+
+
+
 // ============ SERVER-AUTHORITATIVE SCORING ============
 // Players submit their full input log. Server replays deterministically using the
 // match's server_seed and writes the *verified* score. Client-submitted scores are

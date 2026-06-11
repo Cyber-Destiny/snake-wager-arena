@@ -1,12 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import {
   getMe,
   updateUsername,
   listMatches,
   createMatch as createMatchFn,
   joinMatch as joinMatchFn,
+  cancelMatch as cancelMatchFn,
   submitMatchResult as submitMatchResultFn,
   listTransactions,
   deposit as depositFn,
@@ -99,16 +101,38 @@ export function useStore() {
   const createMatchSrv = useServerFn(createMatchFn);
   const joinMatchSrv = useServerFn(joinMatchFn);
   const submitResultSrv = useServerFn(submitMatchResultFn);
+  const cancelMatchSrv = useServerFn(cancelMatchFn);
   const depositSrv = useServerFn(depositFn);
   const withdrawSrv = useServerFn(withdrawFn);
   const updateUsernameSrv = useServerFn(updateUsername);
   const markAllReadSrv = useServerFn(markAllNotificationsRead);
 
   const meQ = useQuery({ queryKey: ["me"], queryFn: () => getMeFn() });
-  const matchesQ = useQuery({ queryKey: ["matches"], queryFn: () => listMatchesFn(), refetchInterval: 5000 });
+  const matchesQ = useQuery({ queryKey: ["matches"], queryFn: () => listMatchesFn(), refetchInterval: 4000 });
   const txQ = useQuery({ queryKey: ["transactions"], queryFn: () => listTransactionsFn() });
   const lbQ = useQuery({ queryKey: ["leaderboard"], queryFn: () => getLeaderboardFn() });
   const notifQ = useQuery({ queryKey: ["notifications"], queryFn: () => listNotificationsFn() });
+
+  // Realtime: invalidate matches/notifications when DB changes.
+  useEffect(() => {
+    const ch = supabase
+      .channel("app-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "matches" }, () => {
+        qc.invalidateQueries({ queryKey: ["matches"] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, () => {
+        qc.invalidateQueries({ queryKey: ["notifications"] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "wallets" }, () => {
+        qc.invalidateQueries({ queryKey: ["me"] });
+        qc.invalidateQueries({ queryKey: ["transactions"] });
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [qc]);
+
 
   const user: User = meQ.data
     ? {
@@ -170,6 +194,15 @@ export function useStore() {
         return m;
       } catch {
         return null;
+      }
+    },
+    cancelMatch: async (matchId: string): Promise<boolean> => {
+      try {
+        await cancelMatchSrv({ data: { matchId } });
+        invalidateAll();
+        return true;
+      } catch {
+        return false;
       }
     },
     submitMatchResult: async (
