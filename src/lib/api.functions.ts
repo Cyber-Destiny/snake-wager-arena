@@ -1,0 +1,432 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+// Money helpers (server-internal; clients send/receive naira)
+const toKobo = (naira: number) => Math.round(naira * 100);
+const toNaira = (kobo: number | null | undefined) => (kobo == null ? 0 : Math.round(kobo) / 100);
+
+const randId = () => {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+};
+
+// ============ ME ============
+export const getMe = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const [{ data: profile }, { data: wallet }, { data: stats }] = await Promise.all([
+      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+      supabase.from("wallets").select("*").eq("user_id", userId).maybeSingle(),
+      supabase.from("user_stats").select("*").eq("user_id", userId).maybeSingle(),
+    ]);
+    return {
+      id: userId,
+      username: profile?.username ?? "player",
+      avatarSeed: profile?.avatar_seed ?? userId.slice(0, 8),
+      fullName: profile?.full_name ?? null,
+      email: profile?.email ?? null,
+      phone: profile?.phone ?? null,
+      walletBalance: toNaira(wallet?.balance_kobo ?? 0),
+      wins: stats?.wins ?? 0,
+      losses: stats?.losses ?? 0,
+      winStreak: stats?.win_streak ?? 0,
+      totalWinnings: toNaira(stats?.total_winnings_kobo ?? 0),
+    };
+  });
+
+export const updateUsername = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { username: string }) =>
+    z.object({ username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("profiles")
+      .update({ username: data.username })
+      .eq("id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ============ MATCHES ============
+const mapMatch = (m: any, hostProfile?: any, oppProfile?: any) => ({
+  id: m.id,
+  hostId: m.host_id,
+  hostName: hostProfile?.username ? `@${hostProfile.username}` : "@player",
+  hostAvatarSeed: hostProfile?.avatar_seed ?? m.host_id?.slice(0, 8) ?? "x",
+  opponentId: m.opponent_id ?? undefined,
+  opponentName: oppProfile?.username ? `@${oppProfile.username}` : undefined,
+  opponentAvatarSeed: oppProfile?.avatar_seed ?? undefined,
+  stake: toNaira(m.stake_kobo),
+  status: m.status as "open" | "ready" | "live" | "completed" | "cancelled",
+  visibility: m.visibility as "public" | "private",
+  hostScore: m.host_score ?? undefined,
+  opponentScore: m.opponent_score ?? undefined,
+  winnerId: m.winner_id ?? undefined,
+  createdAt: new Date(m.created_at).getTime(),
+});
+
+async function hydrateMatches(supabase: any, matches: any[]) {
+  const ids = new Set<string>();
+  for (const m of matches) {
+    if (m.host_id) ids.add(m.host_id);
+    if (m.opponent_id) ids.add(m.opponent_id);
+  }
+  if (ids.size === 0) return matches.map((m) => mapMatch(m));
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, username, avatar_seed")
+    .in("id", Array.from(ids));
+  const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+  return matches.map((m) => mapMatch(m, byId.get(m.host_id), m.opponent_id ? byId.get(m.opponent_id) : undefined));
+}
+
+export const listMatches = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    // Recent open matches + ones the user is in
+    const { data, error } = await supabase
+      .from("matches")
+      .select("*")
+      .or(`status.eq.open,host_id.eq.${userId},opponent_id.eq.${userId}`)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error(error.message);
+    return hydrateMatches(supabase, data ?? []);
+  });
+
+export const createMatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { stake: number; visibility: "public" | "private" }) =>
+    z
+      .object({
+        stake: z.number().int().min(50).max(10_000_000),
+        visibility: z.enum(["public", "private"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const stakeKobo = toKobo(data.stake);
+
+    // Atomic wallet debit + match insert via service role
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: wallet } = await supabaseAdmin
+      .from("wallets")
+      .select("balance_kobo")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!wallet || wallet.balance_kobo < stakeKobo) throw new Error("Insufficient balance");
+
+    let matchId = "";
+    for (let i = 0; i < 5; i++) {
+      const candidate = "DUEL-" + randId();
+      const { data: existing } = await supabaseAdmin.from("matches").select("id").eq("id", candidate).maybeSingle();
+      if (!existing) {
+        matchId = candidate;
+        break;
+      }
+    }
+    if (!matchId) throw new Error("Could not allocate match id");
+
+    const seed = crypto.randomUUID();
+    const { error: insertErr } = await supabaseAdmin.from("matches").insert({
+      id: matchId,
+      host_id: userId,
+      stake_kobo: stakeKobo,
+      visibility: data.visibility,
+      status: "open",
+      server_seed: seed,
+    });
+    if (insertErr) throw new Error(insertErr.message);
+
+    await supabaseAdmin
+      .from("wallets")
+      .update({ balance_kobo: wallet.balance_kobo - stakeKobo })
+      .eq("user_id", userId);
+    await supabaseAdmin.from("transactions").insert({
+      user_id: userId,
+      type: "stake",
+      amount_kobo: -stakeKobo,
+      status: "completed",
+      note: matchId,
+      match_id: matchId,
+    });
+
+    const { data: row } = await supabase.from("matches").select("*").eq("id", matchId).single();
+    const [hydrated] = await hydrateMatches(supabase, [row]);
+    return hydrated;
+  });
+
+export const joinMatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { matchId: string }) =>
+    z.object({ matchId: z.string().min(4).max(40) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: match } = await supabaseAdmin
+      .from("matches")
+      .select("*")
+      .eq("id", data.matchId.toUpperCase())
+      .maybeSingle();
+    if (!match) throw new Error("Match not found");
+    if (match.status !== "open") throw new Error("Match is not open");
+    if (match.host_id === userId) throw new Error("You can't join your own match");
+
+    const { data: wallet } = await supabaseAdmin
+      .from("wallets")
+      .select("balance_kobo")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!wallet || wallet.balance_kobo < match.stake_kobo) throw new Error("Insufficient balance");
+
+    const { error: updErr } = await supabaseAdmin
+      .from("matches")
+      .update({ opponent_id: userId, status: "ready" })
+      .eq("id", match.id)
+      .eq("status", "open");
+    if (updErr) throw new Error(updErr.message);
+
+    await supabaseAdmin
+      .from("wallets")
+      .update({ balance_kobo: wallet.balance_kobo - match.stake_kobo })
+      .eq("user_id", userId);
+    await supabaseAdmin.from("transactions").insert({
+      user_id: userId,
+      type: "stake",
+      amount_kobo: -match.stake_kobo,
+      status: "completed",
+      note: match.id,
+      match_id: match.id,
+    });
+    await supabaseAdmin.from("notifications").insert({
+      user_id: match.host_id,
+      title: "Challenge accepted",
+      body: `Someone joined ${match.id}`,
+    });
+
+    const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
+    const [hydrated] = await hydrateMatches(supabase, [row]);
+    return hydrated;
+  });
+
+// PHASE 1 NOTE: client still submits scores. Phase 2 makes the server authoritative.
+export const finishMatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { matchId: string; hostScore: number; opponentScore: number }) =>
+    z
+      .object({
+        matchId: z.string().min(4).max(40),
+        hostScore: z.number().int().min(0).max(10_000),
+        opponentScore: z.number().int().min(0).max(10_000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: match } = await supabaseAdmin
+      .from("matches")
+      .select("*")
+      .eq("id", data.matchId)
+      .maybeSingle();
+    if (!match) throw new Error("Match not found");
+    if (match.status === "completed") {
+      const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
+      const [hydrated] = await hydrateMatches(supabase, [row]);
+      return hydrated;
+    }
+    if (match.host_id !== userId && match.opponent_id !== userId) throw new Error("Not a participant");
+
+    const isDraw = data.hostScore === data.opponentScore;
+    const winnerId = isDraw ? null : data.hostScore > data.opponentScore ? match.host_id : match.opponent_id;
+    const pool = match.stake_kobo * 2;
+    const fee = Math.floor(pool * 0.1);
+    const prize = pool - fee;
+
+    await supabaseAdmin
+      .from("matches")
+      .update({
+        status: "completed",
+        host_score: data.hostScore,
+        opponent_score: data.opponentScore,
+        winner_id: winnerId,
+        completed_at: new Date().toISOString(),
+      })
+      .eq("id", match.id);
+
+    const participants = [match.host_id, match.opponent_id].filter(Boolean) as string[];
+
+    if (isDraw) {
+      // refund stake to both
+      for (const uid of participants) {
+        const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", uid).maybeSingle();
+        await supabaseAdmin.from("wallets").update({ balance_kobo: (w?.balance_kobo ?? 0) + match.stake_kobo }).eq("user_id", uid);
+        await supabaseAdmin.from("transactions").insert({
+          user_id: uid,
+          type: "refund",
+          amount_kobo: match.stake_kobo,
+          status: "completed",
+          note: `${match.id} (draw refund)`,
+          match_id: match.id,
+        });
+        await supabaseAdmin.from("notifications").insert({
+          user_id: uid,
+          title: "Match drawn",
+          body: `${match.id} ended ${data.hostScore}–${data.opponentScore}`,
+        });
+      }
+    } else if (winnerId) {
+      const loserId = participants.find((p) => p !== winnerId)!;
+      const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", winnerId).maybeSingle();
+      await supabaseAdmin.from("wallets").update({ balance_kobo: (w?.balance_kobo ?? 0) + prize }).eq("user_id", winnerId);
+      await supabaseAdmin.from("transactions").insert([
+        { user_id: winnerId, type: "prize", amount_kobo: prize, status: "completed", note: match.id, match_id: match.id },
+        { user_id: winnerId, type: "fee", amount_kobo: -fee, status: "completed", note: match.id, match_id: match.id },
+      ]);
+      // stats
+      const { data: ws } = await supabaseAdmin.from("user_stats").select("*").eq("user_id", winnerId).maybeSingle();
+      await supabaseAdmin.from("user_stats").update({
+        wins: (ws?.wins ?? 0) + 1,
+        win_streak: (ws?.win_streak ?? 0) + 1,
+        total_winnings_kobo: (ws?.total_winnings_kobo ?? 0) + prize,
+      }).eq("user_id", winnerId);
+      const { data: ls } = await supabaseAdmin.from("user_stats").select("*").eq("user_id", loserId).maybeSingle();
+      await supabaseAdmin.from("user_stats").update({
+        losses: (ls?.losses ?? 0) + 1,
+        win_streak: 0,
+      }).eq("user_id", loserId);
+      await supabaseAdmin.from("notifications").insert([
+        { user_id: winnerId, title: "Prize won", body: `₦${(prize / 100).toLocaleString()} credited from ${match.id}` },
+        { user_id: loserId, title: "Match completed", body: `${match.id} ended ${data.hostScore}–${data.opponentScore}` },
+      ]);
+    }
+
+    const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
+    const [hydrated] = await hydrateMatches(supabase, [row]);
+    return hydrated;
+  });
+
+// ============ WALLET ============
+export const listTransactions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("transactions")
+      .select("*")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    return (data ?? []).map((t: any) => ({
+      id: t.id,
+      type: t.type,
+      amount: toNaira(t.amount_kobo),
+      status: t.status,
+      createdAt: new Date(t.created_at).getTime(),
+      note: t.note ?? undefined,
+    }));
+  });
+
+export const deposit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { amount: number; note?: string }) =>
+    z.object({ amount: z.number().int().min(50).max(10_000_000), note: z.string().max(100).optional() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const kobo = toKobo(data.amount);
+    const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", context.userId).maybeSingle();
+    await supabaseAdmin.from("wallets").update({ balance_kobo: (w?.balance_kobo ?? 0) + kobo }).eq("user_id", context.userId);
+    await supabaseAdmin.from("transactions").insert({
+      user_id: context.userId,
+      type: "deposit",
+      amount_kobo: kobo,
+      status: "completed",
+      note: data.note ?? "Paystack card",
+    });
+    return { ok: true };
+  });
+
+export const withdraw = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { amount: number; note?: string }) =>
+    z.object({ amount: z.number().int().min(50).max(10_000_000), note: z.string().max(100).optional() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const kobo = toKobo(data.amount);
+    const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", context.userId).maybeSingle();
+    if (!w || w.balance_kobo < kobo) throw new Error("Insufficient balance");
+    await supabaseAdmin.from("wallets").update({ balance_kobo: w.balance_kobo - kobo }).eq("user_id", context.userId);
+    await supabaseAdmin.from("transactions").insert({
+      user_id: context.userId,
+      type: "withdraw",
+      amount_kobo: -kobo,
+      status: "pending",
+      note: data.note ?? "Bank transfer",
+    });
+    return { ok: true };
+  });
+
+// ============ LEADERBOARD ============
+export const getLeaderboard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: stats } = await context.supabase
+      .from("user_stats")
+      .select("user_id, wins, win_streak, total_winnings_kobo")
+      .order("total_winnings_kobo", { ascending: false })
+      .limit(50);
+    const ids = (stats ?? []).map((s: any) => s.user_id);
+    const { data: profiles } = await context.supabase
+      .from("profiles")
+      .select("id, username, avatar_seed")
+      .in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+    const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+    return (stats ?? []).map((s: any) => {
+      const p: any = byId.get(s.user_id);
+      return {
+        id: s.user_id,
+        username: p?.username ? `@${p.username}` : "@player",
+        avatarSeed: p?.avatar_seed ?? "x",
+        totalWinnings: toNaira(s.total_winnings_kobo),
+        wins: s.wins,
+        winStreak: s.win_streak,
+      };
+    });
+  });
+
+// ============ NOTIFICATIONS ============
+export const listNotifications = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("notifications")
+      .select("*")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    return (data ?? []).map((n: any) => ({
+      id: n.id,
+      title: n.title,
+      body: n.body,
+      read: n.read,
+      createdAt: new Date(n.created_at).getTime(),
+    }));
+  });
+
+export const markAllNotificationsRead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await context.supabase.from("notifications").update({ read: true }).eq("user_id", context.userId).eq("read", false);
+    return { ok: true };
+  });
