@@ -18,6 +18,8 @@ function SettingsPage() {
   const [name, setName] = useState(state.user.username);
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const getStatus = useServerFn(getMyAdminStatus);
+  const adminQ = useQuery({ queryKey: ["isAdmin"], queryFn: () => getStatus() });
   const logout = async () => {
     await qc.cancelQueries();
     qc.clear();
