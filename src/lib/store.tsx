@@ -196,6 +196,15 @@ export function useStore() {
         return null;
       }
     },
+    cancelMatch: async (matchId: string): Promise<boolean> => {
+      try {
+        await cancelMatchSrv({ data: { matchId } });
+        invalidateAll();
+        return true;
+      } catch {
+        return false;
+      }
+    },
     submitMatchResult: async (
       matchId: string,
       inputs: Array<{ t: number; d: "U" | "D" | "L" | "R" }>,
