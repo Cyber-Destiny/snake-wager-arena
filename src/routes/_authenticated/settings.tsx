@@ -1,8 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowLeft, Volume2, Bell, Shield, LogOut } from "lucide-react";
 import { MobileFrame, SectionLabel } from "@/components/shell";
 import { useStore } from "@/lib/store";
+import { supabase } from "@/integrations/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Settings — Snake Duel" }] }),
@@ -12,6 +14,14 @@ export const Route = createFileRoute("/_authenticated/settings")({
 function SettingsPage() {
   const { state, setUsername } = useStore();
   const [name, setName] = useState(state.user.username);
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const logout = async () => {
+    await qc.cancelQueries();
+    qc.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  };
 
   return (
     <MobileFrame withNav={false}>
@@ -54,7 +64,7 @@ function SettingsPage() {
 
         <section>
           <SectionLabel>Account</SectionLabel>
-          <button className="flex w-full items-center justify-between rounded-xl border border-danger/30 bg-danger/10 p-4 text-danger">
+          <button onClick={logout} className="flex w-full items-center justify-between rounded-xl border border-danger/30 bg-danger/10 p-4 text-danger">
             <span className="flex items-center gap-3 text-sm font-bold">
               <LogOut className="size-4" /> Log out
             </span>
