@@ -1,11 +1,19 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo } from "react";
-import { Trophy, Repeat, Home, Share2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Trophy, Repeat, Home, Share2, Flag } from "lucide-react";
 import { toast } from "sonner";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { MobileFrame } from "@/components/shell";
 import { AvatarMark } from "@/components/avatar-mark";
 import { useStore } from "@/lib/store";
 import { ngn } from "@/lib/format";
+import { fileDispute } from "@/lib/api.functions";
+
+export const Route = createFileRoute("/_authenticated/result/$id")({
+  head: ({ params }) => ({ meta: [{ title: `Result ${params.id}` }] }),
+  component: ResultPage,
+});
 
 export const Route = createFileRoute("/_authenticated/result/$id")({
   head: ({ params }) => ({ meta: [{ title: `Result ${params.id}` }] }),
