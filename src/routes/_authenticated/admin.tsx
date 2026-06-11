@@ -201,6 +201,47 @@ function AdminPage() {
   );
 }
 
+function RoleStatus({
+  status,
+  claimError,
+  claimResult,
+  isClaiming,
+}: {
+  status: any;
+  claimError: unknown;
+  claimResult: any;
+  isClaiming: boolean;
+}) {
+  const roles = status?.roles?.length ? status.roles.join(", ") : "No role assigned";
+  const claimMessage = isClaiming
+    ? "Claim request is running…"
+    : claimError
+      ? claimError instanceof Error
+        ? claimError.message
+        : "Claim failed"
+      : claimResult?.granted === false
+        ? "Claim failed: an admin already exists."
+        : status?.adminExists
+          ? "An admin account already exists."
+          : "No admin exists yet; this account can claim it.";
+  const isFailure = !!claimError || claimResult?.granted === false;
+
+  return (
+    <div className="mt-4 rounded-xl border border-border bg-muted/20 p-3 text-left">
+      <div className="flex items-start gap-2">
+        {isFailure ? <CircleAlert className="mt-0.5 size-4 text-danger" /> : <CircleCheck className="mt-0.5 size-4 text-primary" />}
+        <div>
+          <p className="text-xs font-bold">Current role: {roles}</p>
+          <p className="mt-1 break-words text-[11px] text-muted-foreground">
+            Signed in as @{status?.username ?? "player"}{status?.email ? ` · ${status.email}` : ""}
+          </p>
+          <p className={`mt-2 text-[11px] font-semibold ${isFailure ? "text-danger" : "text-primary"}`}>{claimMessage}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Header() {
   return (
     <div className="flex items-center gap-3">
