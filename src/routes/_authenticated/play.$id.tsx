@@ -1,71 +1,91 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Mic, MicOff, ArrowLeft } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ngn } from "@/lib/format";
+import {
+  GRID,
+  TICK_MS,
+  MATCH_SECONDS,
+  TOTAL_TICKS,
+  createGame,
+  seedFromString,
+  type Dir,
+  type Input,
+} from "@/lib/snake-engine";
 
 export const Route = createFileRoute("/_authenticated/play/$id")({
   head: ({ params }) => ({ meta: [{ title: `Playing ${params.id}` }] }),
   component: PlayPage,
 });
 
-const GRID = 20;
-const TICK_MS = 130;
-const MATCH_SECONDS = 90;
-
-type Vec = { x: number; y: number };
-type Dir = "U" | "D" | "L" | "R";
-
-const DIR: Record<Dir, Vec> = {
-  U: { x: 0, y: -1 },
-  D: { x: 0, y: 1 },
-  L: { x: -1, y: 0 },
-  R: { x: 1, y: 0 },
-};
-
-const OPPOSITE: Record<Dir, Dir> = { U: "D", D: "U", L: "R", R: "L" };
-
-function randFood(snake: Vec[]): Vec {
-  while (true) {
-    const f = { x: Math.floor(Math.random() * GRID), y: Math.floor(Math.random() * GRID) };
-    if (!snake.some((s) => s.x === f.x && s.y === f.y)) return f;
-  }
-}
-
 function PlayPage() {
   const { id } = Route.useParams();
-  const { state, finishMatch } = useStore();
+  const { state, submitMatchResult } = useStore();
   const match = state.matches.find((m) => m.id === id);
   const navigate = useNavigate();
 
-  const [snake, setSnake] = useState<Vec[]>([{ x: 5, y: 10 }, { x: 4, y: 10 }, { x: 3, y: 10 }]);
-  const [food, setFood] = useState<Vec>({ x: 12, y: 10 });
-  const [dir, setDir] = useState<Dir>("R");
-  const dirRef = useRef<Dir>("R");
-  const nextDirRef = useRef<Dir>("R");
-  const [score, setScore] = useState(0);
-  const [opponentScore, setOpponentScore] = useState(0);
-  const [alive, setAlive] = useState(true);
+  // Bail if seed isn't available yet (RQ still loading or not a participant).
+  if (!match || !match.serverSeed) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background p-6 text-center">
+        <div>
+          <p className="text-mono text-xs uppercase text-muted-foreground">Loading match…</p>
+          <Link to="/" className="mt-4 inline-block text-sm text-primary underline">
+            Back to lobby
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return <PlayInner matchId={id} seedStr={match.serverSeed} stake={match.stake} />;
+}
+
+function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: string; stake: number }) {
+  const { state, submitMatchResult } = useStore();
+  const navigate = useNavigate();
+  const match = state.matches.find((m) => m.id === matchId);
+
+  const seed = useMemo(() => seedFromString(seedStr), [seedStr]);
+  const gameRef = useRef(createGame(seed));
+  const inputsRef = useRef<Input[]>([]);
+  const submittedRef = useRef(false);
+
+  // Render shadow of engine state.
+  const [, force] = useState(0);
+  const rerender = useCallback(() => force((n) => n + 1), []);
+
   const [timeLeft, setTimeLeft] = useState(MATCH_SECONDS);
   const [muted, setMuted] = useState(false);
-  const startedRef = useRef(false);
 
-  const setDirSafe = useCallback((d: Dir) => {
-    if (OPPOSITE[d] === dirRef.current) return;
-    nextDirRef.current = d;
-  }, []);
+  const game = gameRef.current;
+  const meIsHost = match?.hostId === state.user.id;
+  const myVerifiedScore = meIsHost ? match?.hostScore : match?.opponentScore;
+  const oppVerifiedScore = meIsHost ? match?.opponentScore : match?.hostScore;
+  const oppSubmitted = meIsHost ? match?.opponentSubmitted : match?.hostSubmitted;
+
+  const queueDir = useCallback((d: Dir) => {
+    if (!game.state.alive) return;
+    // Record only direction *changes* (server replays apply per tick).
+    const lastInput = inputsRef.current[inputsRef.current.length - 1];
+    const lastDir = lastInput?.d ?? "R";
+    if (d === lastDir) return;
+    inputsRef.current.push({ t: game.state.tick, d });
+    game.setDir(d);
+  }, [game]);
 
   // Keyboard
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowUp" || e.key === "w") setDirSafe("U");
-      if (e.key === "ArrowDown" || e.key === "s") setDirSafe("D");
-      if (e.key === "ArrowLeft" || e.key === "a") setDirSafe("L");
-      if (e.key === "ArrowRight" || e.key === "d") setDirSafe("R");
+      if (e.key === "ArrowUp" || e.key === "w") queueDir("U");
+      if (e.key === "ArrowDown" || e.key === "s") queueDir("D");
+      if (e.key === "ArrowLeft" || e.key === "a") queueDir("L");
+      if (e.key === "ArrowRight" || e.key === "d") queueDir("R");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setDirSafe]);
+  }, [queueDir]);
 
   // Touch swipe
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -79,53 +99,23 @@ function PlayPage() {
     const dx = t.clientX - touchStart.current.x;
     const dy = t.clientY - touchStart.current.y;
     if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
-    if (Math.abs(dx) > Math.abs(dy)) setDirSafe(dx > 0 ? "R" : "L");
-    else setDirSafe(dy > 0 ? "D" : "U");
+    if (Math.abs(dx) > Math.abs(dy)) queueDir(dx > 0 ? "R" : "L");
+    else queueDir(dy > 0 ? "D" : "U");
     touchStart.current = null;
   };
 
-  // Game tick
+  // Tick loop
   useEffect(() => {
-    if (!alive || timeLeft <= 0) return;
+    if (!game.state.alive || timeLeft <= 0) return;
     const t = setInterval(() => {
-      dirRef.current = nextDirRef.current;
-      setDir(dirRef.current);
-      setSnake((cur) => {
-        const head = cur[0];
-        const v = DIR[dirRef.current];
-        const next: Vec = { x: head.x + v.x, y: head.y + v.y };
-        // Wall collision
-        if (next.x < 0 || next.y < 0 || next.x >= GRID || next.y >= GRID) {
-          setAlive(false);
-          return cur;
-        }
-        // Self collision
-        if (cur.some((s) => s.x === next.x && s.y === next.y)) {
-          setAlive(false);
-          return cur;
-        }
-        const ate = next.x === food.x && next.y === food.y;
-        const nextSnake = [next, ...cur];
-        if (ate) {
-          setScore((s) => s + 10);
-          setFood(randFood(nextSnake));
-        } else {
-          nextSnake.pop();
-        }
-        return nextSnake;
-      });
+      game.step();
+      if (game.state.tick >= TOTAL_TICKS) {
+        game.state.alive = false;
+      }
+      rerender();
     }, TICK_MS);
     return () => clearInterval(t);
-  }, [alive, timeLeft, food]);
-
-  // Opponent simulated score
-  useEffect(() => {
-    if (timeLeft <= 0) return;
-    const t = setInterval(() => {
-      setOpponentScore((s) => s + Math.floor(Math.random() * 12));
-    }, 1800);
-    return () => clearInterval(t);
-  }, [timeLeft]);
+  }, [game, timeLeft, rerender]);
 
   // Timer
   useEffect(() => {
@@ -134,40 +124,39 @@ function PlayPage() {
     return () => clearInterval(t);
   }, [timeLeft]);
 
-  // End of match
+  // Submit when over
   useEffect(() => {
-    if (timeLeft > 0 && alive) return;
-    if (startedRef.current) return;
-    if (timeLeft > 0 && !alive) {
-      // dead, wait for timer? we end immediately
+    if (submittedRef.current) return;
+    const over = !game.state.alive || timeLeft <= 0;
+    if (!over) return;
+    submittedRef.current = true;
+    (async () => {
+      await submitMatchResult(matchId, inputsRef.current);
+    })();
+  }, [game.state.alive, timeLeft, matchId, submitMatchResult]);
+
+  // Navigate to results once finalized
+  useEffect(() => {
+    if (match?.status === "completed") {
+      const t = setTimeout(() => navigate({ to: "/result/$id", params: { id: matchId } }), 400);
+      return () => clearTimeout(t);
     }
-    if (timeLeft <= 0 || !alive) {
-      startedRef.current = true;
-      if (match) {
-        const isHost = match.hostId === state.user.id;
-        const myScore = score;
-        const oppScore = opponentScore;
-        const hostScore = isHost ? myScore : oppScore;
-        const opScore = isHost ? oppScore : myScore;
-        finishMatch(match.id, hostScore, opScore);
-      }
-      setTimeout(() => navigate({ to: "/result/$id", params: { id } }), 600);
-    }
-  }, [timeLeft, alive, match, score, opponentScore, finishMatch, navigate, id, state.user.id]);
+  }, [match?.status, matchId, navigate]);
 
   const mm = String(Math.floor(timeLeft / 60)).padStart(2, "0");
   const ss = String(timeLeft % 60).padStart(2, "0");
+  const myLive = myVerifiedScore ?? game.state.score;
+  const oppDisplay = oppVerifiedScore ?? (oppSubmitted ? "—" : "...");
 
   return (
     <div className="mx-auto flex min-h-screen max-w-[480px] flex-col bg-background">
-      {/* HUD */}
       <div className="flex items-center justify-between border-b border-border bg-background/80 px-4 py-3 backdrop-blur-md">
         <Link to="/" className="grid size-9 place-items-center rounded-full border border-border">
           <ArrowLeft className="size-4" />
         </Link>
         <div className="flex items-center gap-2">
           <span className="size-2 animate-pulse rounded-full bg-danger" />
-          <span className="text-mono text-xs uppercase">{id}</span>
+          <span className="text-mono text-xs uppercase">{matchId}</span>
         </div>
         <button
           onClick={() => setMuted((m) => !m)}
@@ -180,7 +169,7 @@ function PlayPage() {
       <div className="grid grid-cols-3 items-center gap-2 px-5 py-4">
         <div>
           <p className="text-mono text-[10px] uppercase text-muted-foreground">You</p>
-          <p className="text-display text-2xl font-black text-primary">{score}</p>
+          <p className="text-display text-2xl font-black text-primary">{myLive}</p>
         </div>
         <div className="text-center">
           <p className="text-mono text-[10px] uppercase text-muted-foreground">Time</p>
@@ -190,11 +179,10 @@ function PlayPage() {
         </div>
         <div className="text-right">
           <p className="text-mono text-[10px] uppercase text-muted-foreground">Opponent</p>
-          <p className="text-display text-2xl font-black text-danger">{opponentScore}</p>
+          <p className="text-display text-2xl font-black text-danger">{oppDisplay}</p>
         </div>
       </div>
 
-      {/* Board */}
       <div
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
@@ -207,7 +195,7 @@ function PlayPage() {
             backgroundSize: `${100 / GRID}% ${100 / GRID}%`,
           }}
         />
-        {snake.map((s, i) => (
+        {game.state.snake.map((s, i) => (
           <div
             key={i}
             className="absolute rounded-[2px]"
@@ -226,39 +214,44 @@ function PlayPage() {
         <div
           className="absolute rounded-full animate-pulse"
           style={{
-            left: `${(food.x / GRID) * 100}%`,
-            top: `${(food.y / GRID) * 100}%`,
+            left: `${(game.state.food.x / GRID) * 100}%`,
+            top: `${(game.state.food.y / GRID) * 100}%`,
             width: `${100 / GRID}%`,
             height: `${100 / GRID}%`,
             background: "#facc15",
             boxShadow: "0 0 14px #facc15",
           }}
         />
-        {!alive && (
+        {!game.state.alive && (
           <div className="absolute inset-0 grid place-items-center bg-background/80 backdrop-blur-sm">
             <div className="text-center">
               <p className="text-display text-3xl font-black text-danger">GAME OVER</p>
-              <p className="mt-1 text-mono text-xs text-muted-foreground">Tallying scores…</p>
+              <p className="mt-1 text-mono text-xs text-muted-foreground">
+                {match?.status === "completed"
+                  ? "Finalising…"
+                  : oppSubmitted
+                    ? "Verifying scores…"
+                    : "Waiting for opponent…"}
+              </p>
             </div>
           </div>
         )}
       </div>
 
-      {/* D-pad */}
       <div className="mx-auto mt-6 grid w-44 grid-cols-3 gap-2">
         <span />
-        <PadBtn onPress={() => setDirSafe("U")}>▲</PadBtn>
+        <PadBtn onPress={() => queueDir("U")}>▲</PadBtn>
         <span />
-        <PadBtn onPress={() => setDirSafe("L")}>◀</PadBtn>
+        <PadBtn onPress={() => queueDir("L")}>◀</PadBtn>
         <span />
-        <PadBtn onPress={() => setDirSafe("R")}>▶</PadBtn>
+        <PadBtn onPress={() => queueDir("R")}>▶</PadBtn>
         <span />
-        <PadBtn onPress={() => setDirSafe("D")}>▼</PadBtn>
+        <PadBtn onPress={() => queueDir("D")}>▼</PadBtn>
         <span />
       </div>
 
       <p className="mt-4 px-5 pb-8 text-center text-mono text-[10px] text-muted-foreground">
-        Swipe or use arrow keys • Stake ₦{ngn(match?.stake ?? 0)} • {dir}
+        Swipe or use arrow keys • Stake ₦{ngn(stake)} • Server-verified
       </p>
     </div>
   );
