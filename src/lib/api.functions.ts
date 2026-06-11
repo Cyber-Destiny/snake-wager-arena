@@ -290,17 +290,29 @@ async function finalizeMatchIfReady(matchId: string) {
   const hostScore = m.host_score ?? 0;
   const oppScore = m.opponent_score ?? 0;
   const isSolo = m.opponent_id == null;
-  const isDraw = !isSolo && hostScore === oppScore;
-  const winnerId = isSolo
-    ? m.host_id
-    : isDraw
-      ? null
-      : hostScore > oppScore
-        ? m.host_id
-        : m.opponent_id;
+
+  // Tiebreaker: when scores are equal, the player who survived more ticks wins.
+  // (Prevents the "always draw on timer expiry" outcome when both hit 0–0 by chance.)
+  let winnerId: string | null;
+  let isDraw = false;
+  if (isSolo) {
+    winnerId = m.host_id;
+  } else if (hostScore !== oppScore) {
+    winnerId = hostScore > oppScore ? m.host_id : m.opponent_id;
+  } else {
+    const seed = seedFromString(m.server_seed as string);
+    const hostTicks = m.host_inputs ? replay(seed, m.host_inputs as Input[]).ticks : 0;
+    const oppTicks = m.opponent_inputs ? replay(seed, m.opponent_inputs as Input[]).ticks : 0;
+    if (hostTicks > oppTicks) winnerId = m.host_id;
+    else if (oppTicks > hostTicks) winnerId = m.opponent_id;
+    else {
+      winnerId = null;
+      isDraw = true;
+    }
+  }
 
   const pool = m.stake_kobo * (isSolo ? 1 : 2);
-  const fee = isSolo ? 0 : Math.floor(pool * 0.1);
+  const fee = isSolo || isDraw ? 0 : Math.floor(pool * 0.1);
   const prize = pool - fee;
 
   await supabaseAdmin
