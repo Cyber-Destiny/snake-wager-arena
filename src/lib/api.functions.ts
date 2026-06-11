@@ -542,3 +542,218 @@ export const markAllNotificationsRead = createServerFn({ method: "POST" })
     await context.supabase.from("notifications").update({ read: true }).eq("user_id", context.userId).eq("read", false);
     return { ok: true };
   });
+
+// ============ DISPUTES ============
+async function assertAdmin(supabase: any, userId: string) {
+  const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Forbidden: admin only");
+}
+
+export const getMyAdminStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    return { isAdmin: !!data };
+  });
+
+export const claimFirstAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase.rpc("claim_first_admin");
+    if (error) throw new Error(error.message);
+    return { granted: !!data };
+  });
+
+export const fileDispute = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { matchId: string; reason: string; evidence?: string }) =>
+    z
+      .object({
+        matchId: z.string().min(4).max(40),
+        reason: z.string().trim().min(8).max(500),
+        evidence: z.string().trim().max(2000).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: match } = await supabaseAdmin
+      .from("matches")
+      .select("id, host_id, opponent_id, status")
+      .eq("id", data.matchId)
+      .maybeSingle();
+    if (!match) throw new Error("Match not found");
+    if (match.host_id !== userId && match.opponent_id !== userId)
+      throw new Error("Only match participants can file a dispute");
+    if (match.status !== "completed")
+      throw new Error("You can only dispute completed matches");
+
+    // Prevent duplicate pending disputes from the same reporter on the same match.
+    const { data: existing } = await supabase
+      .from("disputes")
+      .select("id")
+      .eq("match_id", data.matchId)
+      .eq("reporter_id", userId)
+      .eq("status", "pending")
+      .maybeSingle();
+    if (existing) throw new Error("You already have a pending dispute on this match");
+
+    const { data: row, error } = await supabase
+      .from("disputes")
+      .insert({
+        match_id: data.matchId,
+        reporter_id: userId,
+        reason: data.reason,
+        evidence: data.evidence ?? null,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+
+    // Notify admins
+    const { data: admins } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "admin");
+    if (admins && admins.length) {
+      await supabaseAdmin.from("notifications").insert(
+        admins.map((a: any) => ({
+          user_id: a.user_id,
+          title: "New dispute filed",
+          body: `${data.matchId}: ${data.reason.slice(0, 80)}`,
+        })),
+      );
+    }
+    return row;
+  });
+
+export const listMyDisputes = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("disputes")
+      .select("*")
+      .eq("reporter_id", context.userId)
+      .order("created_at", { ascending: false });
+    return data ?? [];
+  });
+
+export const adminListDisputes = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: disputes } = await supabaseAdmin
+      .from("disputes")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    const reporterIds = Array.from(new Set((disputes ?? []).map((d: any) => d.reporter_id)));
+    const matchIds = Array.from(new Set((disputes ?? []).map((d: any) => d.match_id)));
+    const [{ data: profiles }, { data: matches }] = await Promise.all([
+      reporterIds.length
+        ? supabaseAdmin.from("profiles").select("id, username").in("id", reporterIds)
+        : Promise.resolve({ data: [] as any[] }),
+      matchIds.length
+        ? supabaseAdmin
+            .from("matches")
+            .select("id, host_id, opponent_id, host_score, opponent_score, winner_id, stake_kobo, status, completed_at")
+            .in("id", matchIds)
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+    const pBy = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+    const mBy = new Map((matches ?? []).map((m: any) => [m.id, m]));
+    return (disputes ?? []).map((d: any) => ({
+      ...d,
+      reporter_username: (pBy.get(d.reporter_id) as any)?.username ?? "unknown",
+      match: mBy.get(d.match_id) ?? null,
+    }));
+  });
+
+export const adminResolveDispute = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { disputeId: string; decision: "upheld" | "rejected" | "refunded"; note?: string }) =>
+    z
+      .object({
+        disputeId: z.string().uuid(),
+        decision: z.enum(["upheld", "rejected", "refunded"]),
+        note: z.string().trim().max(500).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: dispute } = await supabaseAdmin
+      .from("disputes")
+      .select("*")
+      .eq("id", data.disputeId)
+      .maybeSingle();
+    if (!dispute) throw new Error("Dispute not found");
+    if (dispute.status !== "pending") throw new Error("Dispute already resolved");
+
+    await supabaseAdmin
+      .from("disputes")
+      .update({
+        status: data.decision,
+        admin_note: data.note ?? null,
+        resolver_id: context.userId,
+        resolved_at: new Date().toISOString(),
+      })
+      .eq("id", data.disputeId);
+
+    // "refunded" decision returns the reporter's stake from the match.
+    if (data.decision === "refunded") {
+      const { data: match } = await supabaseAdmin
+        .from("matches")
+        .select("stake_kobo")
+        .eq("id", dispute.match_id)
+        .maybeSingle();
+      if (match) {
+        const { data: w } = await supabaseAdmin
+          .from("wallets")
+          .select("balance_kobo")
+          .eq("user_id", dispute.reporter_id)
+          .maybeSingle();
+        await supabaseAdmin
+          .from("wallets")
+          .update({ balance_kobo: (w?.balance_kobo ?? 0) + match.stake_kobo })
+          .eq("user_id", dispute.reporter_id);
+        await supabaseAdmin.from("transactions").insert({
+          user_id: dispute.reporter_id,
+          type: "refund",
+          amount_kobo: match.stake_kobo,
+          status: "completed",
+          note: `${dispute.match_id} (dispute refund)`,
+          match_id: dispute.match_id,
+        });
+      }
+    }
+
+    await supabaseAdmin.from("notifications").insert({
+      user_id: dispute.reporter_id,
+      title: `Dispute ${data.decision}`,
+      body: `${dispute.match_id}${data.note ? `: ${data.note.slice(0, 100)}` : ""}`,
+    });
+
+    return { ok: true };
+  });
+
+export const adminListMatches = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("matches")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    return hydrateMatches(supabaseAdmin, data ?? []);
+  });
+
