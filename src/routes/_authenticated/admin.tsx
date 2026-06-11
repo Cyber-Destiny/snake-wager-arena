@@ -208,10 +208,10 @@ function DisputeCard({
 }) {
   const [note, setNote] = useState("");
   return (
-    <div className="rounded-2xl border border-warning/40 bg-warning/5 p-4">
+    <div className="rounded-2xl border border-danger/30 bg-danger/5 p-4">
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <AlertTriangle className="size-4 text-warning" />
+          <AlertTriangle className="size-4 text-danger" />
           <Link to="/result/$id" params={{ id: d.match_id }} className="text-mono text-xs underline">
             {d.match_id}
           </Link>
