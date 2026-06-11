@@ -1,10 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, Volume2, Bell, Shield, LogOut } from "lucide-react";
+import { ArrowLeft, Volume2, Bell, Shield, LogOut, ShieldCheck } from "lucide-react";
 import { MobileFrame, SectionLabel } from "@/components/shell";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getMyAdminStatus } from "@/lib/api.functions";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Settings — Snake Duel" }] }),
@@ -16,6 +18,8 @@ function SettingsPage() {
   const [name, setName] = useState(state.user.username);
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const getStatus = useServerFn(getMyAdminStatus);
+  const adminQ = useQuery({ queryKey: ["isAdmin"], queryFn: () => getStatus() });
   const logout = async () => {
     await qc.cancelQueries();
     qc.clear();
@@ -64,11 +68,25 @@ function SettingsPage() {
 
         <section>
           <SectionLabel>Account</SectionLabel>
-          <button onClick={logout} className="flex w-full items-center justify-between rounded-xl border border-danger/30 bg-danger/10 p-4 text-danger">
-            <span className="flex items-center gap-3 text-sm font-bold">
-              <LogOut className="size-4" /> Log out
-            </span>
-          </button>
+          <div className="space-y-2">
+            <Link
+              to="/admin"
+              className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/20 p-4"
+            >
+              <span className="flex items-center gap-3 text-sm font-bold">
+                <ShieldCheck className="size-4 text-secondary" />
+                {adminQ.data?.isAdmin ? "Admin dashboard" : "Admin access"}
+              </span>
+              <span className="text-mono text-[10px] uppercase text-muted-foreground">
+                {adminQ.data?.isAdmin ? "Open" : "Claim"}
+              </span>
+            </Link>
+            <button onClick={logout} className="flex w-full items-center justify-between rounded-xl border border-danger/30 bg-danger/10 p-4 text-danger">
+              <span className="flex items-center gap-3 text-sm font-bold">
+                <LogOut className="size-4" /> Log out
+              </span>
+            </button>
+          </div>
         </section>
       </div>
     </MobileFrame>

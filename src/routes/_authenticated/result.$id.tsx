@@ -1,16 +1,20 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo } from "react";
-import { Trophy, Repeat, Home, Share2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Trophy, Repeat, Home, Share2, Flag } from "lucide-react";
 import { toast } from "sonner";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { MobileFrame } from "@/components/shell";
 import { AvatarMark } from "@/components/avatar-mark";
 import { useStore } from "@/lib/store";
 import { ngn } from "@/lib/format";
+import { fileDispute } from "@/lib/api.functions";
 
 export const Route = createFileRoute("/_authenticated/result/$id")({
   head: ({ params }) => ({ meta: [{ title: `Result ${params.id}` }] }),
   component: ResultPage,
 });
+
 
 function ResultPage() {
   const { id } = Route.useParams();
@@ -157,8 +161,78 @@ function ResultPage() {
             <Home className="size-4" /> Lobby
           </Link>
         </div>
+
+        <DisputeSection matchId={match.id} />
       </div>
     </MobileFrame>
+  );
+}
+
+function DisputeSection({ matchId }: { matchId: string }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [evidence, setEvidence] = useState("");
+  const qc = useQueryClient();
+  const fileFn = useServerFn(fileDispute);
+  const mut = useMutation({
+    mutationFn: () => fileFn({ data: { matchId, reason, evidence: evidence || undefined } }),
+    onSuccess: () => {
+      toast.success("Dispute submitted — an admin will review");
+      setOpen(false);
+      setReason("");
+      setEvidence("");
+      qc.invalidateQueries({ queryKey: ["myDisputes"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Failed to file dispute"),
+  });
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="mx-auto mt-2 flex items-center gap-2 text-xs text-muted-foreground underline-offset-2 hover:underline"
+      >
+        <Flag className="size-3" /> Report this result
+      </button>
+    );
+  }
+  return (
+    <section className="rounded-2xl border border-danger/30 bg-danger/5 p-4">
+      <p className="text-display text-sm font-bold">File a dispute</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        Describe what went wrong. Admins will review the server replay and your evidence.
+      </p>
+      <textarea
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        rows={3}
+        maxLength={500}
+        placeholder="Reason (min 8 chars)…"
+        className="mt-3 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+      />
+      <input
+        value={evidence}
+        onChange={(e) => setEvidence(e.target.value)}
+        maxLength={2000}
+        placeholder="Evidence (screenshot URL, video link)…"
+        className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none focus:border-primary"
+      />
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button
+          onClick={() => setOpen(false)}
+          className="rounded-lg border border-border py-2 text-xs font-bold"
+        >
+          Cancel
+        </button>
+        <button
+          disabled={reason.trim().length < 8 || mut.isPending}
+          onClick={() => mut.mutate()}
+          className="rounded-lg bg-danger py-2 text-xs font-bold text-white disabled:opacity-50"
+        >
+          {mut.isPending ? "Submitting…" : "Submit dispute"}
+        </button>
+      </div>
+    </section>
   );
 }
 
