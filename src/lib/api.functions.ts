@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { replay, seedFromString, validateInputShape, TOTAL_TICKS, type Input } from "./snake-engine";
 
 // Money helpers (server-internal; clients send/receive naira)
 const toKobo = (naira: number) => Math.round(naira * 100);
