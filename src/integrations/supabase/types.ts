@@ -19,9 +19,11 @@ export type Database = {
           completed_at: string | null
           created_at: string
           host_id: string
+          host_inputs: Json | null
           host_score: number | null
           id: string
           opponent_id: string | null
+          opponent_inputs: Json | null
           opponent_score: number | null
           server_seed: string
           stake_kobo: number
@@ -34,9 +36,11 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           host_id: string
+          host_inputs?: Json | null
           host_score?: number | null
           id: string
           opponent_id?: string | null
+          opponent_inputs?: Json | null
           opponent_score?: number | null
           server_seed: string
           stake_kobo: number
@@ -49,9 +53,11 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           host_id?: string
+          host_inputs?: Json | null
           host_score?: number | null
           id?: string
           opponent_id?: string | null
+          opponent_inputs?: Json | null
           opponent_score?: number | null
           server_seed?: string
           stake_kobo?: number

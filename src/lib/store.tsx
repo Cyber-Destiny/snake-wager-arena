@@ -7,7 +7,7 @@ import {
   listMatches,
   createMatch as createMatchFn,
   joinMatch as joinMatchFn,
-  finishMatch as finishMatchFn,
+  submitMatchResult as submitMatchResultFn,
   listTransactions,
   deposit as depositFn,
   withdraw as withdrawFn,
@@ -51,6 +51,9 @@ export type Match = {
   hostScore?: number;
   opponentScore?: number;
   winnerId?: string;
+  serverSeed?: string;
+  hostSubmitted?: boolean;
+  opponentSubmitted?: boolean;
 };
 
 export type LeaderboardEntry = {
@@ -95,7 +98,7 @@ export function useStore() {
   const listNotificationsFn = useServerFn(listNotifications);
   const createMatchSrv = useServerFn(createMatchFn);
   const joinMatchSrv = useServerFn(joinMatchFn);
-  const finishMatchSrv = useServerFn(finishMatchFn);
+  const submitResultSrv = useServerFn(submitMatchResultFn);
   const depositSrv = useServerFn(depositFn);
   const withdrawSrv = useServerFn(withdrawFn);
   const updateUsernameSrv = useServerFn(updateUsername);
@@ -169,9 +172,12 @@ export function useStore() {
         return null;
       }
     },
-    finishMatch: async (matchId: string, hostScore: number, opponentScore: number): Promise<Match | undefined> => {
+    submitMatchResult: async (
+      matchId: string,
+      inputs: Array<{ t: number; d: "U" | "D" | "L" | "R" }>,
+    ): Promise<Match | undefined> => {
       try {
-        const m = (await finishMatchSrv({ data: { matchId, hostScore, opponentScore } })) as Match;
+        const m = (await submitResultSrv({ data: { matchId, inputs } })) as Match;
         invalidateAll();
         return m;
       } catch {
