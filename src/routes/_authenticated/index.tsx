@@ -5,7 +5,7 @@ import { AvatarMark } from "@/components/avatar-mark";
 import { useStore } from "@/lib/store";
 import { ngn, prizePool } from "@/lib/format";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
       { title: "Snake Duel — Lobby" },

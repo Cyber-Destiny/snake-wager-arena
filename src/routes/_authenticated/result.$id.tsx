@@ -5,7 +5,7 @@ import { AvatarMark } from "@/components/avatar-mark";
 import { useStore } from "@/lib/store";
 import { ngn, prizePool } from "@/lib/format";
 
-export const Route = createFileRoute("/result/$id")({
+export const Route = createFileRoute("/_authenticated/result/$id")({
   head: ({ params }) => ({ meta: [{ title: `Result ${params.id}` }] }),
   component: ResultPage,
 });

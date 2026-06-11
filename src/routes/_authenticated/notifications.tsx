@@ -3,7 +3,7 @@ import { ArrowLeft, Bell } from "lucide-react";
 import { MobileFrame } from "@/components/shell";
 import { useStore } from "@/lib/store";
 
-export const Route = createFileRoute("/notifications")({
+export const Route = createFileRoute("/_authenticated/notifications")({
   head: () => ({ meta: [{ title: "Notifications — Snake Duel" }] }),
   component: NotificationsPage,
 });

@@ -9,7 +9,7 @@ import { ngn, prizePool } from "@/lib/format";
 
 const searchSchema = z.object({ code: z.string().optional() });
 
-export const Route = createFileRoute("/join")({
+export const Route = createFileRoute("/_authenticated/join")({
   validateSearch: searchSchema,
   head: () => ({ meta: [{ title: "Join Duel — Snake Duel" }] }),
   component: JoinPage,
@@ -29,9 +29,9 @@ function JoinPage() {
   const open = state.matches.filter((m) => m.status === "open" && m.hostId !== state.user.id);
   const previewMatch = state.matches.find((m) => m.id.toUpperCase() === code.toUpperCase());
 
-  const onJoin = (id: string) => {
+  const onJoin = async (id: string) => {
     setError(null);
-    const m = joinMatch(id);
+    const m = await joinMatch(id);
     if (!m) {
       setError("Could not join. Check the code or your wallet balance.");
       return;
