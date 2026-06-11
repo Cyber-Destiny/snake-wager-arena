@@ -4,7 +4,7 @@ import { Mic, MicOff, ArrowLeft } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ngn } from "@/lib/format";
 
-export const Route = createFileRoute("/play/$id")({
+export const Route = createFileRoute("/_authenticated/play/$id")({
   head: ({ params }) => ({ meta: [{ title: `Playing ${params.id}` }] }),
   component: PlayPage,
 });

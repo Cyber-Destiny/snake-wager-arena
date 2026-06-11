@@ -9,58 +9,44 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as WalletRouteImport } from './routes/wallet'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as ProfileRouteImport } from './routes/profile'
-import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
-import { Route as ResultIdRouteImport } from './routes/result.$id'
-import { Route as PlayIdRouteImport } from './routes/play.$id'
-import { Route as MatchIdRouteImport } from './routes/match.$id'
+import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedLeaderboardRouteImport } from './routes/_authenticated/leaderboard'
 import { Route as AuthenticatedJoinRouteImport } from './routes/_authenticated/join'
 import { Route as AuthenticatedCreateRouteImport } from './routes/_authenticated/create'
+import { Route as AuthenticatedResultIdRouteImport } from './routes/_authenticated/result.$id'
+import { Route as AuthenticatedPlayIdRouteImport } from './routes/_authenticated/play.$id'
+import { Route as AuthenticatedMatchIdRouteImport } from './routes/_authenticated/match.$id'
 
-const WalletRoute = WalletRouteImport.update({
-  id: '/wallet',
-  path: '/wallet',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProfileRoute = ProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NotificationsRoute = NotificationsRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   id: '/_authenticated/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ResultIdRoute = ResultIdRouteImport.update({
-  id: '/result/$id',
-  path: '/result/$id',
+const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
+  id: '/_authenticated/wallet',
+  path: '/wallet',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PlayIdRoute = PlayIdRouteImport.update({
-  id: '/play/$id',
-  path: '/play/$id',
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/_authenticated/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MatchIdRoute = MatchIdRouteImport.update({
-  id: '/match/$id',
-  path: '/match/$id',
+const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
+  id: '/_authenticated/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedNotificationsRoute =
+  AuthenticatedNotificationsRouteImport.update({
+    id: '/_authenticated/notifications',
+    path: '/notifications',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedLeaderboardRoute =
   AuthenticatedLeaderboardRouteImport.update({
     id: '/_authenticated/leaderboard',
@@ -77,133 +63,120 @@ const AuthenticatedCreateRoute = AuthenticatedCreateRouteImport.update({
   path: '/create',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedResultIdRoute = AuthenticatedResultIdRouteImport.update({
+  id: '/_authenticated/result/$id',
+  path: '/result/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedPlayIdRoute = AuthenticatedPlayIdRouteImport.update({
+  id: '/_authenticated/play/$id',
+  path: '/play/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedMatchIdRoute = AuthenticatedMatchIdRouteImport.update({
+  id: '/_authenticated/match/$id',
+  path: '/match/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/notifications': typeof NotificationsRoute
-  '/profile': typeof ProfileRoute
-  '/settings': typeof SettingsRoute
-  '/wallet': typeof WalletRoute
   '/create': typeof AuthenticatedCreateRoute
   '/join': typeof AuthenticatedJoinRoute
   '/leaderboard': typeof AuthenticatedLeaderboardRoute
-  '/match/$id': typeof MatchIdRoute
-  '/play/$id': typeof PlayIdRoute
-  '/result/$id': typeof ResultIdRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
+  '/profile': typeof AuthenticatedProfileRoute
+  '/settings': typeof AuthenticatedSettingsRoute
+  '/wallet': typeof AuthenticatedWalletRoute
   '/': typeof AuthenticatedIndexRoute
+  '/match/$id': typeof AuthenticatedMatchIdRoute
+  '/play/$id': typeof AuthenticatedPlayIdRoute
+  '/result/$id': typeof AuthenticatedResultIdRoute
 }
 export interface FileRoutesByTo {
-  '/notifications': typeof NotificationsRoute
-  '/profile': typeof ProfileRoute
-  '/settings': typeof SettingsRoute
-  '/wallet': typeof WalletRoute
   '/create': typeof AuthenticatedCreateRoute
   '/join': typeof AuthenticatedJoinRoute
   '/leaderboard': typeof AuthenticatedLeaderboardRoute
-  '/match/$id': typeof MatchIdRoute
-  '/play/$id': typeof PlayIdRoute
-  '/result/$id': typeof ResultIdRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
+  '/profile': typeof AuthenticatedProfileRoute
+  '/settings': typeof AuthenticatedSettingsRoute
+  '/wallet': typeof AuthenticatedWalletRoute
   '/': typeof AuthenticatedIndexRoute
+  '/match/$id': typeof AuthenticatedMatchIdRoute
+  '/play/$id': typeof AuthenticatedPlayIdRoute
+  '/result/$id': typeof AuthenticatedResultIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/notifications': typeof NotificationsRoute
-  '/profile': typeof ProfileRoute
-  '/settings': typeof SettingsRoute
-  '/wallet': typeof WalletRoute
   '/_authenticated/create': typeof AuthenticatedCreateRoute
   '/_authenticated/join': typeof AuthenticatedJoinRoute
   '/_authenticated/leaderboard': typeof AuthenticatedLeaderboardRoute
-  '/match/$id': typeof MatchIdRoute
-  '/play/$id': typeof PlayIdRoute
-  '/result/$id': typeof ResultIdRoute
+  '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
+  '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/wallet': typeof AuthenticatedWalletRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/match/$id': typeof AuthenticatedMatchIdRoute
+  '/_authenticated/play/$id': typeof AuthenticatedPlayIdRoute
+  '/_authenticated/result/$id': typeof AuthenticatedResultIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/create'
+    | '/join'
+    | '/leaderboard'
     | '/notifications'
     | '/profile'
     | '/settings'
     | '/wallet'
-    | '/create'
-    | '/join'
-    | '/leaderboard'
+    | '/'
     | '/match/$id'
     | '/play/$id'
     | '/result/$id'
-    | '/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/notifications'
-    | '/profile'
-    | '/settings'
-    | '/wallet'
     | '/create'
     | '/join'
     | '/leaderboard'
-    | '/match/$id'
-    | '/play/$id'
-    | '/result/$id'
-    | '/'
-  id:
-    | '__root__'
     | '/notifications'
     | '/profile'
     | '/settings'
     | '/wallet'
+    | '/'
+    | '/match/$id'
+    | '/play/$id'
+    | '/result/$id'
+  id:
+    | '__root__'
     | '/_authenticated/create'
     | '/_authenticated/join'
     | '/_authenticated/leaderboard'
-    | '/match/$id'
-    | '/play/$id'
-    | '/result/$id'
+    | '/_authenticated/notifications'
+    | '/_authenticated/profile'
+    | '/_authenticated/settings'
+    | '/_authenticated/wallet'
     | '/_authenticated/'
+    | '/_authenticated/match/$id'
+    | '/_authenticated/play/$id'
+    | '/_authenticated/result/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  NotificationsRoute: typeof NotificationsRoute
-  ProfileRoute: typeof ProfileRoute
-  SettingsRoute: typeof SettingsRoute
-  WalletRoute: typeof WalletRoute
   AuthenticatedCreateRoute: typeof AuthenticatedCreateRoute
   AuthenticatedJoinRoute: typeof AuthenticatedJoinRoute
   AuthenticatedLeaderboardRoute: typeof AuthenticatedLeaderboardRoute
-  MatchIdRoute: typeof MatchIdRoute
-  PlayIdRoute: typeof PlayIdRoute
-  ResultIdRoute: typeof ResultIdRoute
+  AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
+  AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedMatchIdRoute: typeof AuthenticatedMatchIdRoute
+  AuthenticatedPlayIdRoute: typeof AuthenticatedPlayIdRoute
+  AuthenticatedResultIdRoute: typeof AuthenticatedResultIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/wallet': {
-      id: '/wallet'
-      path: '/wallet'
-      fullPath: '/wallet'
-      preLoaderRoute: typeof WalletRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/profile': {
-      id: '/profile'
-      path: '/profile'
-      fullPath: '/profile'
-      preLoaderRoute: typeof ProfileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/notifications': {
-      id: '/notifications'
-      path: '/notifications'
-      fullPath: '/notifications'
-      preLoaderRoute: typeof NotificationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_authenticated/': {
       id: '/_authenticated/'
       path: '/'
@@ -211,25 +184,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/result/$id': {
-      id: '/result/$id'
-      path: '/result/$id'
-      fullPath: '/result/$id'
-      preLoaderRoute: typeof ResultIdRouteImport
+    '/_authenticated/wallet': {
+      id: '/_authenticated/wallet'
+      path: '/wallet'
+      fullPath: '/wallet'
+      preLoaderRoute: typeof AuthenticatedWalletRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/play/$id': {
-      id: '/play/$id'
-      path: '/play/$id'
-      fullPath: '/play/$id'
-      preLoaderRoute: typeof PlayIdRouteImport
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/match/$id': {
-      id: '/match/$id'
-      path: '/match/$id'
-      fullPath: '/match/$id'
-      preLoaderRoute: typeof MatchIdRouteImport
+    '/_authenticated/profile': {
+      id: '/_authenticated/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof AuthenticatedProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/notifications': {
+      id: '/_authenticated/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/leaderboard': {
@@ -253,21 +233,42 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCreateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/result/$id': {
+      id: '/_authenticated/result/$id'
+      path: '/result/$id'
+      fullPath: '/result/$id'
+      preLoaderRoute: typeof AuthenticatedResultIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/play/$id': {
+      id: '/_authenticated/play/$id'
+      path: '/play/$id'
+      fullPath: '/play/$id'
+      preLoaderRoute: typeof AuthenticatedPlayIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/match/$id': {
+      id: '/_authenticated/match/$id'
+      path: '/match/$id'
+      fullPath: '/match/$id'
+      preLoaderRoute: typeof AuthenticatedMatchIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
-  NotificationsRoute: NotificationsRoute,
-  ProfileRoute: ProfileRoute,
-  SettingsRoute: SettingsRoute,
-  WalletRoute: WalletRoute,
   AuthenticatedCreateRoute: AuthenticatedCreateRoute,
   AuthenticatedJoinRoute: AuthenticatedJoinRoute,
   AuthenticatedLeaderboardRoute: AuthenticatedLeaderboardRoute,
-  MatchIdRoute: MatchIdRoute,
-  PlayIdRoute: PlayIdRoute,
-  ResultIdRoute: ResultIdRoute,
+  AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
+  AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedWalletRoute: AuthenticatedWalletRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedMatchIdRoute: AuthenticatedMatchIdRoute,
+  AuthenticatedPlayIdRoute: AuthenticatedPlayIdRoute,
+  AuthenticatedResultIdRoute: AuthenticatedResultIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

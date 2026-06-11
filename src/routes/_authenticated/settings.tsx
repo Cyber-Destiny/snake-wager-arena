@@ -4,7 +4,7 @@ import { ArrowLeft, Volume2, Bell, Shield, LogOut } from "lucide-react";
 import { MobileFrame, SectionLabel } from "@/components/shell";
 import { useStore } from "@/lib/store";
 
-export const Route = createFileRoute("/settings")({
+export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Settings — Snake Duel" }] }),
   component: SettingsPage,
 });

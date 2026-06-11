@@ -5,7 +5,7 @@ import { MobileFrame, SectionLabel } from "@/components/shell";
 import { useStore } from "@/lib/store";
 import { ngn, ngnFull } from "@/lib/format";
 
-export const Route = createFileRoute("/wallet")({
+export const Route = createFileRoute("/_authenticated/wallet")({
   head: () => ({ meta: [{ title: "Wallet — Snake Duel" }] }),
   component: WalletPage,
 });

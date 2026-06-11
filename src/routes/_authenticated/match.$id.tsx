@@ -6,7 +6,7 @@ import { AvatarMark } from "@/components/avatar-mark";
 import { useStore } from "@/lib/store";
 import { ngn, prizePool } from "@/lib/format";
 
-export const Route = createFileRoute("/match/$id")({
+export const Route = createFileRoute("/_authenticated/match/$id")({
   head: ({ params }) => ({ meta: [{ title: `Match ${params.id} — Snake Duel` }] }),
   component: MatchReady,
 });
