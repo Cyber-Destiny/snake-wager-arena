@@ -557,7 +557,20 @@ export const getMyAdminStatus = createServerFn({ method: "GET" })
       _user_id: context.userId,
       _role: "admin",
     });
-    return { isAdmin: !!data };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: roles }, { data: adminRows }, { data: profile }] = await Promise.all([
+      supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId),
+      supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin").limit(1),
+      supabaseAdmin.from("profiles").select("username, email").eq("id", context.userId).maybeSingle(),
+    ]);
+    return {
+      isAdmin: !!data,
+      userId: context.userId,
+      username: profile?.username ?? null,
+      email: profile?.email ?? null,
+      roles: (roles ?? []).map((r: any) => r.role as string),
+      adminExists: (adminRows ?? []).length > 0,
+    };
   });
 
 export const claimFirstAdmin = createServerFn({ method: "POST" })
