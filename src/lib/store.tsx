@@ -7,7 +7,7 @@ import {
   listMatches,
   createMatch as createMatchFn,
   joinMatch as joinMatchFn,
-  finishMatch as finishMatchFn,
+  submitMatchResult as submitMatchResultFn,
   listTransactions,
   deposit as depositFn,
   withdraw as withdrawFn,
