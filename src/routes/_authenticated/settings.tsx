@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, Volume2, Bell, Shield, LogOut, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Volume2, Bell, Shield, LogOut, ShieldCheck, UserCog } from "lucide-react";
 import { MobileFrame, SectionLabel } from "@/components/shell";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
@@ -69,6 +69,16 @@ function SettingsPage() {
         <section>
           <SectionLabel>Account</SectionLabel>
           <div className="space-y-2">
+            <Link
+              to="/account"
+              className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/20 p-4"
+            >
+              <span className="flex items-center gap-3 text-sm font-bold">
+                <UserCog className="size-4 text-muted-foreground" />
+                Account & security
+              </span>
+              <span className="text-mono text-[10px] uppercase text-muted-foreground">Open</span>
+            </Link>
             <Link
               to="/admin"
               className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/20 p-4"
