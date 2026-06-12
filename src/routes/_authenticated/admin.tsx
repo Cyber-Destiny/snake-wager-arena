@@ -13,6 +13,8 @@ import {
   adminListMatches,
   adminOps,
 } from "@/lib/api.functions";
+import { adminListIntents, adminPaystackRefund } from "@/lib/paystack.functions";
+
 import { ngn } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -205,7 +207,10 @@ function AdminPage() {
           </section>
         )}
 
+        <IntentsPanel />
+
         <OpsPanel data={opsQ.data} loading={opsQ.isLoading} />
+
       </div>
     </MobileFrame>
   );
@@ -314,6 +319,52 @@ function OpsStat({ label, value, bad, hint }: { label: string; value: string; ba
     </div>
   );
 }
+
+function IntentsPanel() {
+  const qc = useQueryClient();
+  const listFn = useServerFn(adminListIntents);
+  const refundFn = useServerFn(adminPaystackRefund);
+  const q = useQuery({ queryKey: ["admin", "intents"], queryFn: () => listFn(), refetchInterval: 15000 });
+  const refundMut = useMutation({
+    mutationFn: (vars: { paymentIntentId: string; reason: string }) => refundFn({ data: vars }),
+    onSuccess: () => { toast.success("Refund processed"); qc.invalidateQueries({ queryKey: ["admin", "intents"] }); },
+    onError: (e: any) => toast.error(e?.message ?? "Refund failed"),
+  });
+  const rows = (q.data as any[]) ?? [];
+  if (!rows.length) return null;
+  const refundable = (r: any) => r.type === "deposit" && r.status === "success";
+  return (
+    <section className="space-y-2">
+      <SectionLabel>Paystack intents</SectionLabel>
+      <div className="space-y-1">
+        {rows.slice(0, 15).map((r) => (
+          <div key={r.id} className="flex items-center justify-between rounded-lg border border-border bg-muted/10 px-3 py-2">
+            <div className="min-w-0">
+              <p className="text-mono text-[10px] uppercase text-muted-foreground">
+                {r.type} · {r.status} · ₦{ngn(r.amount_kobo / 100)}
+              </p>
+              <p className="truncate text-[11px]">{r.provider_ref ?? r.id}</p>
+            </div>
+            {refundable(r) && (
+              <button
+                disabled={refundMut.isPending}
+                onClick={() => {
+                  const reason = prompt("Refund reason?") ?? "";
+                  if (!reason.trim()) return;
+                  refundMut.mutate({ paymentIntentId: r.id, reason: reason.trim() });
+                }}
+                className="rounded-full border border-danger/40 px-3 py-1 text-[10px] uppercase text-danger disabled:opacity-50"
+              >
+                Refund
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 
 function RoleStatus({
   status,

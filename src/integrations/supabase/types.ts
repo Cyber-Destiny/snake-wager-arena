@@ -315,13 +315,11 @@ export type Database = {
           created_at: string
           host_id: string
           host_inputs: Json | null
-          host_ip: string | null
           host_score: number | null
           host_submitted_at: string | null
           id: string
           opponent_id: string | null
           opponent_inputs: Json | null
-          opponent_ip: string | null
           opponent_score: number | null
           opponent_submitted_at: string | null
           server_seed: string
@@ -336,13 +334,11 @@ export type Database = {
           created_at?: string
           host_id: string
           host_inputs?: Json | null
-          host_ip?: string | null
           host_score?: number | null
           host_submitted_at?: string | null
           id: string
           opponent_id?: string | null
           opponent_inputs?: Json | null
-          opponent_ip?: string | null
           opponent_score?: number | null
           opponent_submitted_at?: string | null
           server_seed: string
@@ -357,13 +353,11 @@ export type Database = {
           created_at?: string
           host_id?: string
           host_inputs?: Json | null
-          host_ip?: string | null
           host_score?: number | null
           host_submitted_at?: string | null
           id?: string
           opponent_id?: string | null
           opponent_inputs?: Json | null
-          opponent_ip?: string | null
           opponent_score?: number | null
           opponent_submitted_at?: string | null
           server_seed?: string

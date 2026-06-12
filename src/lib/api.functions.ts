@@ -173,7 +173,8 @@ export const listMatches = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) throw new Error(error.message);
-    return hydrateMatches(supabase, data ?? [], userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return hydrateMatches(supabaseAdmin, data ?? [], userId);
   });
 
 export const createMatch = createServerFn({ method: "POST" })
@@ -206,8 +207,8 @@ export const createMatch = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
 
-    const { data: row } = await supabase.from("matches").select("*").eq("id", matchId).single();
-    const [hydrated] = await hydrateMatches(supabase, [row], userId);
+    const { data: row } = await supabaseAdmin.from("matches").select("*").eq("id", matchId).single();
+    const [hydrated] = await hydrateMatches(supabaseAdmin, [row], userId);
     return hydrated;
   });
 
@@ -222,10 +223,11 @@ export const joinMatch = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.rpc("match_join", { _uid: userId, _mid: data.matchId.toUpperCase() });
     if (error) throw new Error(error.message);
-    const { data: row } = await supabase.from("matches").select("*").eq("id", data.matchId.toUpperCase()).single();
-    const [hydrated] = await hydrateMatches(supabase, [row], userId);
+    const { data: row } = await supabaseAdmin.from("matches").select("*").eq("id", data.matchId.toUpperCase()).single();
+    const [hydrated] = await hydrateMatches(supabaseAdmin, [row], userId);
     return hydrated;
   });
+
 
 export const cancelMatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -263,8 +265,9 @@ export const submitMatchResult = createServerFn({ method: "POST" })
     if (!match) throw new Error("Match not found");
     if (match.host_id !== userId && match.opponent_id !== userId) throw new Error("Not a participant");
     if (match.status === "completed") {
-      const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
-      const [hydrated] = await hydrateMatches(supabase, [row], userId);
+      const { data: row } = await supabaseAdmin.from("matches").select("*").eq("id", match.id).single();
+      const [hydrated] = await hydrateMatches(supabaseAdmin, [row], userId);
+
       return hydrated;
     }
     const isHost = match.host_id === userId;
@@ -372,8 +375,9 @@ export const submitMatchResult = createServerFn({ method: "POST" })
       }
     }
 
-    const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
-    const [hydrated] = await hydrateMatches(supabase, [row], userId);
+    const { data: row } = await supabaseAdmin.from("matches").select("*").eq("id", match.id).single();
+    const [hydrated] = await hydrateMatches(supabaseAdmin, [row], userId);
+
     return hydrated;
   });
 
@@ -495,16 +499,18 @@ export const withdraw = createServerFn({ method: "POST" })
 // ============ LEADERBOARD ============
 export const getLeaderboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data: stats } = await context.supabase
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: stats } = await supabaseAdmin
       .from("user_stats")
       .select("user_id, wins, win_streak, total_winnings_kobo")
       .order("total_winnings_kobo", { ascending: false })
       .limit(50);
     const ids = (stats ?? []).map((s: any) => s.user_id);
-    const { data: profiles } = await context.supabase
+    const { data: profiles } = await supabaseAdmin
       .from("profiles").select("id, username, avatar_seed")
       .in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+
     const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
     return (stats ?? []).map((s: any) => {
       const p: any = byId.get(s.user_id);
