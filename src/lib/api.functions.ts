@@ -233,6 +233,7 @@ export const cancelMatch = createServerFn({ method: "POST" })
     z.object({ matchId: z.string().min(4).max(40) }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await enforceRateLimit(context.supabase, context.userId, "match_cancel");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.rpc("match_cancel", { _uid: context.userId, _mid: data.matchId.toUpperCase() });
     if (error) throw new Error(error.message);
@@ -254,6 +255,7 @@ export const submitMatchResult = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await enforceRateLimit(supabase, userId, "match_submit");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (!validateInputShape(data.inputs)) throw new Error("Malformed inputs");
 
@@ -317,7 +319,10 @@ export const submitMatchResult = createServerFn({ method: "POST" })
       const { error: finErr } = await supabaseAdmin.rpc("match_finalize", {
         _mid: match.id, _host_ticks: hostTicks, _opp_ticks: oppTicks,
       });
-      if (finErr) throw new Error(finErr.message);
+      if (finErr) {
+        await logServerError({ source: "server", route: "submitMatchResult/finalize", userId, message: finErr.message, meta: { matchId: match.id } });
+        throw new Error(finErr.message);
+      }
     }
 
     const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
@@ -560,6 +565,7 @@ export const fileDispute = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await enforceRateLimit(supabase, userId, "dispute_file");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: match } = await supabaseAdmin
       .from("matches").select("id, host_id, opponent_id, status").eq("id", data.matchId).maybeSingle();
