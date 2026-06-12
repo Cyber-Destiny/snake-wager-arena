@@ -1,8 +1,9 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { Mic, MicOff, ArrowLeft } from "lucide-react";
+import { Mic, ArrowLeft } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ngn } from "@/lib/format";
+import { VoiceRoom } from "@/components/voice-room";
 import {
   GRID,
   TICK_MS,
