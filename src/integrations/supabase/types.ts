@@ -44,6 +44,24 @@ export type Database = {
         }
         Relationships: []
       }
+      cron_heartbeat: {
+        Row: {
+          job: string
+          last_result: Json | null
+          last_run_at: string
+        }
+        Insert: {
+          job: string
+          last_result?: Json | null
+          last_run_at?: string
+        }
+        Update: {
+          job?: string
+          last_result?: Json | null
+          last_run_at?: string
+        }
+        Relationships: []
+      }
       disputes: {
         Row: {
           admin_note: string | null
@@ -93,6 +111,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      error_log: {
+        Row: {
+          created_at: string
+          id: number
+          message: string
+          meta: Json | null
+          route: string | null
+          source: string
+          stack: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          message: string
+          meta?: Json | null
+          route?: string | null
+          source: string
+          stack?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          message?: string
+          meta?: Json | null
+          route?: string | null
+          source?: string
+          stack?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
       }
       idempotency_keys: {
         Row: {
@@ -291,6 +342,27 @@ export type Database = {
           suspended_reason?: string | null
           updated_at?: string
           username?: string
+        }
+        Relationships: []
+      }
+      rate_limit_hits: {
+        Row: {
+          bucket: string
+          hit_at: string
+          id: number
+          user_id: string
+        }
+        Insert: {
+          bucket: string
+          hit_at?: string
+          id?: number
+          user_id: string
+        }
+        Update: {
+          bucket?: string
+          hit_at?: string
+          id?: number
+          user_id?: string
         }
         Relationships: []
       }
@@ -498,6 +570,15 @@ export type Database = {
         Returns: undefined
       }
       match_join: { Args: { _mid: string; _uid: string }; Returns: string }
+      rate_limit_check: {
+        Args: {
+          _bucket: string
+          _max: number
+          _uid: string
+          _window_secs: number
+        }
+        Returns: undefined
+      }
       user_set_suspended: {
         Args: {
           _admin: string
