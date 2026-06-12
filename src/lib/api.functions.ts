@@ -309,15 +309,62 @@ export const submitMatchResult = createServerFn({ method: "POST" })
     // Trigger finalize when both done
     const both = isHost ? match.opponent_score != null : match.host_score != null;
     if (both || match.opponent_id == null) {
-      // Compute ticks for both sides to break ties.
-      const { data: m2 } = await supabaseAdmin.from("matches").select("host_inputs, opponent_inputs, server_seed").eq("id", match.id).single();
+      // Canonical server-side re-verification: re-replay both sides from stored
+      // inputs and reconcile any score drift before finalization. This guards
+      // against tampered host_score/opponent_score columns (admin SQL, future
+      // bugs, race conditions) — the RPC is only ever called with values that
+      // match a fresh deterministic replay of the stored input log.
+      const { data: m2 } = await supabaseAdmin
+        .from("matches")
+        .select("host_id, opponent_id, host_score, opponent_score, host_inputs, opponent_inputs, server_seed")
+        .eq("id", match.id)
+        .single();
       const s2 = seedFromString((m2 as any).server_seed);
       const hostInputs = ((m2 as any).host_inputs ?? []) as Input[];
       const oppInputs = ((m2 as any).opponent_inputs ?? []) as Input[];
-      const hostTicks = hostInputs.length ? replay(s2, hostInputs).ticks : 0;
-      const oppTicks = oppInputs.length ? replay(s2, oppInputs).ticks : 0;
+
+      // Input shape guard before replay (defense in depth)
+      if (!validateInputShape(hostInputs) || !validateInputShape(oppInputs)) {
+        await logServerError({
+          source: "server", route: "submitMatchResult/finalize", userId,
+          message: "Malformed stored inputs at finalize",
+          meta: { matchId: match.id },
+        });
+        throw new Error("Stored inputs failed validation");
+      }
+
+      const hostReplay = hostInputs.length ? replay(s2, hostInputs) : { score: 0, ticks: 0, alive: true };
+      const oppReplay = (m2 as any).opponent_id && oppInputs.length
+        ? replay(s2, oppInputs)
+        : { score: 0, ticks: 0, alive: true };
+
+      const storedHost = (m2 as any).host_score as number | null;
+      const storedOpp = (m2 as any).opponent_score as number | null;
+      const hostMismatch = storedHost != null && storedHost !== hostReplay.score;
+      const oppMismatch = storedOpp != null && storedOpp !== oppReplay.score;
+
+      if (hostMismatch || oppMismatch) {
+        // Reconcile: write authoritative replay scores back and log the drift.
+        await supabaseAdmin
+          .from("matches")
+          .update({ host_score: hostReplay.score, opponent_score: (m2 as any).opponent_id ? oppReplay.score : null })
+          .eq("id", match.id);
+        await supabaseAdmin.from("match_events").insert({
+          match_id: match.id, actor_id: null, event: "score_reconciled",
+          details: {
+            stored: { host: storedHost, opponent: storedOpp },
+            verified: { host: hostReplay.score, opponent: oppReplay.score },
+          } as any,
+        });
+        await logServerError({
+          source: "server", route: "submitMatchResult/finalize", userId,
+          message: "Score drift detected and reconciled at finalize",
+          meta: { matchId: match.id, hostMismatch, oppMismatch, storedHost, storedOpp, verifiedHost: hostReplay.score, verifiedOpp: oppReplay.score },
+        });
+      }
+
       const { error: finErr } = await supabaseAdmin.rpc("match_finalize", {
-        _mid: match.id, _host_ticks: hostTicks, _opp_ticks: oppTicks,
+        _mid: match.id, _host_ticks: hostReplay.ticks, _opp_ticks: oppReplay.ticks,
       });
       if (finErr) {
         await logServerError({ source: "server", route: "submitMatchResult/finalize", userId, message: finErr.message, meta: { matchId: match.id } });
