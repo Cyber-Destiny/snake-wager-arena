@@ -11,6 +11,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { installClientErrorReporter } from "../lib/client-error-reporter";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "sonner";
 
