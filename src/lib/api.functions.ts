@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { replay, seedFromString, validateInputShape, TOTAL_TICKS, TICK_MS, type Input } from "./snake-engine";
+import { enforceRateLimit, logServerError } from "./server-ops";
 
 const toKobo = (naira: number) => Math.round(naira * 100);
 const toNaira = (kobo: number | null | undefined) => (kobo == null ? 0 : Math.round(kobo) / 100);
@@ -187,6 +188,7 @@ export const createMatch = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await enforceRateLimit(supabase, userId, "match_create");
     const stakeKobo = toKobo(data.stake);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -216,6 +218,7 @@ export const joinMatch = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await enforceRateLimit(supabase, userId, "match_join");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.rpc("match_join", { _uid: userId, _mid: data.matchId.toUpperCase() });
     if (error) throw new Error(error.message);
@@ -368,6 +371,7 @@ export const deposit = createServerFn({ method: "POST" })
     z.object({ amount: z.number().int().min(50).max(10_000_000), note: z.string().max(100).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await enforceRateLimit(context.supabase, context.userId, "wallet_deposit");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const kobo = toKobo(data.amount);
     await supabaseAdmin.rpc("wallet_credit_locked", { _uid: context.userId, _amount: kobo });
@@ -392,6 +396,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    await enforceRateLimit(context.supabase, context.userId, "wallet_withdraw");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", context.userId).maybeSingle();
     const kobo = toKobo(data.amount);
@@ -422,6 +427,7 @@ export const withdraw = createServerFn({ method: "POST" })
     z.object({ amount: z.number().int().min(500).max(10_000_000), note: z.string().max(100).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await enforceRateLimit(context.supabase, context.userId, "wallet_withdraw");
     // Treat note as "BankName ****1234" for demo path; production uses requestWithdrawal.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", context.userId).maybeSingle();
