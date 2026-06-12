@@ -374,8 +374,9 @@ export const submitMatchResult = createServerFn({ method: "POST" })
       }
     }
 
-    const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
-    const [hydrated] = await hydrateMatches(supabase, [row], userId);
+    const { data: row } = await supabaseAdmin.from("matches").select("*").eq("id", match.id).single();
+    const [hydrated] = await hydrateMatches(supabaseAdmin, [row], userId);
+
     return hydrated;
   });
 
