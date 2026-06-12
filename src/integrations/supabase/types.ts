@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          details: Json | null
+          id: string
+          target_id: string | null
+          target_table: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          target_id?: string | null
+          target_table?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          target_id?: string | null
+          target_table?: string | null
+        }
+        Relationships: []
+      }
       disputes: {
         Row: {
           admin_note: string | null
@@ -64,17 +94,80 @@ export type Database = {
           },
         ]
       }
+      idempotency_keys: {
+        Row: {
+          created_at: string
+          key: string
+          purpose: string
+          result: Json | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          key: string
+          purpose: string
+          result?: Json | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          purpose?: string
+          result?: Json | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      match_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          details: Json | null
+          event: string
+          id: number
+          match_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          details?: Json | null
+          event: string
+          id?: number
+          match_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          details?: Json | null
+          event?: string
+          id?: number
+          match_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_events_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       matches: {
         Row: {
           completed_at: string | null
           created_at: string
           host_id: string
           host_inputs: Json | null
+          host_ip: string | null
           host_score: number | null
+          host_submitted_at: string | null
           id: string
           opponent_id: string | null
           opponent_inputs: Json | null
+          opponent_ip: string | null
           opponent_score: number | null
+          opponent_submitted_at: string | null
           server_seed: string
           stake_kobo: number
           started_at: string | null
@@ -87,11 +180,15 @@ export type Database = {
           created_at?: string
           host_id: string
           host_inputs?: Json | null
+          host_ip?: string | null
           host_score?: number | null
+          host_submitted_at?: string | null
           id: string
           opponent_id?: string | null
           opponent_inputs?: Json | null
+          opponent_ip?: string | null
           opponent_score?: number | null
+          opponent_submitted_at?: string | null
           server_seed: string
           stake_kobo: number
           started_at?: string | null
@@ -104,11 +201,15 @@ export type Database = {
           created_at?: string
           host_id?: string
           host_inputs?: Json | null
+          host_ip?: string | null
           host_score?: number | null
+          host_submitted_at?: string | null
           id?: string
           opponent_id?: string | null
           opponent_inputs?: Json | null
+          opponent_ip?: string | null
           opponent_score?: number | null
+          opponent_submitted_at?: string | null
           server_seed?: string
           stake_kobo?: number
           started_at?: string | null
@@ -149,30 +250,45 @@ export type Database = {
         Row: {
           avatar_seed: string
           created_at: string
+          deleted_at: string | null
+          dob: string | null
           email: string | null
           full_name: string | null
           id: string
+          is_suspended: boolean
+          kyc_status: string
           phone: string | null
+          suspended_reason: string | null
           updated_at: string
           username: string
         }
         Insert: {
           avatar_seed: string
           created_at?: string
+          deleted_at?: string | null
+          dob?: string | null
           email?: string | null
           full_name?: string | null
           id: string
+          is_suspended?: boolean
+          kyc_status?: string
           phone?: string | null
+          suspended_reason?: string | null
           updated_at?: string
           username: string
         }
         Update: {
           avatar_seed?: string
           created_at?: string
+          deleted_at?: string | null
+          dob?: string | null
           email?: string | null
           full_name?: string | null
           id?: string
+          is_suspended?: boolean
+          kyc_status?: string
           phone?: string | null
+          suspended_reason?: string | null
           updated_at?: string
           username?: string
         }
@@ -207,6 +323,39 @@ export type Database = {
           note?: string | null
           status?: Database["public"]["Enums"]["tx_status"]
           type?: Database["public"]["Enums"]["tx_type"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_consents: {
+        Row: {
+          accepted_at: string
+          age_confirmed: boolean
+          id: string
+          ip: string | null
+          privacy_version: string
+          responsible_gaming_ack: boolean
+          tos_version: string
+          user_id: string
+        }
+        Insert: {
+          accepted_at?: string
+          age_confirmed: boolean
+          id?: string
+          ip?: string | null
+          privacy_version: string
+          responsible_gaming_ack?: boolean
+          tos_version: string
+          user_id: string
+        }
+        Update: {
+          accepted_at?: string
+          age_confirmed?: boolean
+          id?: string
+          ip?: string | null
+          privacy_version?: string
+          responsible_gaming_ack?: boolean
+          tos_version?: string
           user_id?: string
         }
         Relationships: []
@@ -274,6 +423,51 @@ export type Database = {
         }
         Relationships: []
       }
+      withdrawal_requests: {
+        Row: {
+          account_name: string | null
+          account_number: string | null
+          admin_note: string | null
+          amount_kobo: number
+          bank_name: string | null
+          created_at: string
+          id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_name?: string | null
+          account_number?: string | null
+          admin_note?: string | null
+          amount_kobo: number
+          bank_name?: string | null
+          created_at?: string
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_name?: string | null
+          account_number?: string | null
+          admin_note?: string | null
+          amount_kobo?: number
+          bank_name?: string | null
+          created_at?: string
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -286,6 +480,44 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      match_auto_cancel_stale: { Args: never; Returns: number }
+      match_cancel: { Args: { _mid: string; _uid: string }; Returns: string }
+      match_create: {
+        Args: {
+          _id: string
+          _seed: string
+          _stake: number
+          _uid: string
+          _vis: string
+        }
+        Returns: string
+      }
+      match_finalize: {
+        Args: { _host_ticks: number; _mid: string; _opp_ticks: number }
+        Returns: undefined
+      }
+      match_join: { Args: { _mid: string; _uid: string }; Returns: string }
+      user_set_suspended: {
+        Args: {
+          _admin: string
+          _reason: string
+          _suspend: boolean
+          _uid: string
+        }
+        Returns: undefined
+      }
+      wallet_admin_adjust: {
+        Args: { _admin: string; _delta: number; _reason: string; _uid: string }
+        Returns: number
+      }
+      wallet_credit_locked: {
+        Args: { _amount: number; _uid: string }
+        Returns: number
+      }
+      wallet_debit_locked: {
+        Args: { _amount: number; _uid: string }
+        Returns: number
       }
     }
     Enums: {

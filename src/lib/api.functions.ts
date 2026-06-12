@@ -1,9 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { replay, seedFromString, validateInputShape, TOTAL_TICKS, type Input } from "./snake-engine";
+import { replay, seedFromString, validateInputShape, TOTAL_TICKS, TICK_MS, type Input } from "./snake-engine";
 
-// Money helpers (server-internal; clients send/receive naira)
 const toKobo = (naira: number) => Math.round(naira * 100);
 const toNaira = (kobo: number | null | undefined) => (kobo == null ? 0 : Math.round(kobo) / 100);
 
@@ -13,6 +12,10 @@ const randId = () => {
   for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
   return out;
 };
+
+// Current document versions; bump when policies change.
+export const TOS_VERSION = "2026-06-12";
+export const PRIVACY_VERSION = "2026-06-12";
 
 // ============ ME ============
 export const getMe = createServerFn({ method: "GET" })
@@ -28,9 +31,13 @@ export const getMe = createServerFn({ method: "GET" })
       id: userId,
       username: profile?.username ?? "player",
       avatarSeed: profile?.avatar_seed ?? userId.slice(0, 8),
-      fullName: profile?.full_name ?? null,
-      email: profile?.email ?? null,
-      phone: profile?.phone ?? null,
+      fullName: (profile as any)?.full_name ?? null,
+      email: (profile as any)?.email ?? null,
+      phone: (profile as any)?.phone ?? null,
+      dob: (profile as any)?.dob ?? null,
+      kycStatus: (profile as any)?.kyc_status ?? "unverified",
+      isSuspended: !!(profile as any)?.is_suspended,
+      suspendedReason: (profile as any)?.suspended_reason ?? null,
       walletBalance: toNaira(wallet?.balance_kobo ?? 0),
       wins: stats?.wins ?? 0,
       losses: stats?.losses ?? 0,
@@ -53,6 +60,66 @@ export const updateUsername = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const updateDob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { dob: string }) =>
+    z
+      .object({
+        dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD"),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const birth = new Date(data.dob);
+    const ageMs = Date.now() - birth.getTime();
+    const age = ageMs / (365.25 * 24 * 60 * 60 * 1000);
+    if (!Number.isFinite(age) || age < 18 || age > 120) throw new Error("You must be at least 18");
+    const { error } = await context.supabase
+      .from("profiles")
+      .update({ dob: data.dob } as any)
+      .eq("id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ============ CONSENT ============
+export const getMyConsent = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("user_consents")
+      .select("*")
+      .eq("user_id", context.userId)
+      .order("accepted_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const isCurrent =
+      !!data &&
+      (data as any).tos_version === TOS_VERSION &&
+      (data as any).privacy_version === PRIVACY_VERSION;
+    return { hasConsent: isCurrent, current: data, tosVersion: TOS_VERSION, privacyVersion: PRIVACY_VERSION };
+  });
+
+export const recordConsent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { ageConfirmed: boolean; responsibleGamingAck: boolean }) =>
+    z
+      .object({ ageConfirmed: z.boolean(), responsibleGamingAck: z.boolean() })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    if (!data.ageConfirmed) throw new Error("You must confirm you are 18 or older");
+    const { error } = await context.supabase.from("user_consents").insert({
+      user_id: context.userId,
+      tos_version: TOS_VERSION,
+      privacy_version: PRIVACY_VERSION,
+      age_confirmed: true,
+      responsible_gaming_ack: data.responsibleGamingAck,
+    } as any);
+    if (error && !/duplicate key/i.test(error.message)) throw new Error(error.message);
+    return { ok: true };
+  });
+
 // ============ MATCHES ============
 const mapMatch = (m: any, hostProfile?: any, oppProfile?: any, viewerId?: string) => {
   const isParticipant = viewerId && (m.host_id === viewerId || m.opponent_id === viewerId);
@@ -71,7 +138,6 @@ const mapMatch = (m: any, hostProfile?: any, oppProfile?: any, viewerId?: string
     opponentScore: m.opponent_score ?? undefined,
     winnerId: m.winner_id ?? undefined,
     createdAt: new Date(m.created_at).getTime(),
-    // Seed is only revealed to participants — anyone with the seed can predict food positions.
     serverSeed: isParticipant ? (m.server_seed as string) : undefined,
     hostSubmitted: m.host_score != null,
     opponentSubmitted: m.opponent_score != null,
@@ -99,7 +165,6 @@ export const listMatches = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    // Recent open matches + ones the user is in
     const { data, error } = await supabase
       .from("matches")
       .select("*")
@@ -123,50 +188,21 @@ export const createMatch = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const stakeKobo = toKobo(data.stake);
-
-    // Atomic wallet debit + match insert via service role
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: wallet } = await supabaseAdmin
-      .from("wallets")
-      .select("balance_kobo")
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (!wallet || wallet.balance_kobo < stakeKobo) throw new Error("Insufficient balance");
 
     let matchId = "";
     for (let i = 0; i < 5; i++) {
       const candidate = "DUEL-" + randId();
       const { data: existing } = await supabaseAdmin.from("matches").select("id").eq("id", candidate).maybeSingle();
-      if (!existing) {
-        matchId = candidate;
-        break;
-      }
+      if (!existing) { matchId = candidate; break; }
     }
     if (!matchId) throw new Error("Could not allocate match id");
 
     const seed = crypto.randomUUID();
-    const { error: insertErr } = await supabaseAdmin.from("matches").insert({
-      id: matchId,
-      host_id: userId,
-      stake_kobo: stakeKobo,
-      visibility: data.visibility,
-      status: "open",
-      server_seed: seed,
+    const { error } = await supabaseAdmin.rpc("match_create", {
+      _uid: userId, _id: matchId, _stake: stakeKobo, _vis: data.visibility, _seed: seed,
     });
-    if (insertErr) throw new Error(insertErr.message);
-
-    await supabaseAdmin
-      .from("wallets")
-      .update({ balance_kobo: wallet.balance_kobo - stakeKobo })
-      .eq("user_id", userId);
-    await supabaseAdmin.from("transactions").insert({
-      user_id: userId,
-      type: "stake",
-      amount_kobo: -stakeKobo,
-      status: "completed",
-      note: matchId,
-      match_id: matchId,
-    });
+    if (error) throw new Error(error.message);
 
     const { data: row } = await supabase.from("matches").select("*").eq("id", matchId).single();
     const [hydrated] = await hydrateMatches(supabase, [row], userId);
@@ -181,49 +217,9 @@ export const joinMatch = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { data: match } = await supabaseAdmin
-      .from("matches")
-      .select("*")
-      .eq("id", data.matchId.toUpperCase())
-      .maybeSingle();
-    if (!match) throw new Error("Match not found");
-    if (match.status !== "open") throw new Error("Match is not open");
-    if (match.host_id === userId) throw new Error("You can't join your own match");
-
-    const { data: wallet } = await supabaseAdmin
-      .from("wallets")
-      .select("balance_kobo")
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (!wallet || wallet.balance_kobo < match.stake_kobo) throw new Error("Insufficient balance");
-
-    const { error: updErr } = await supabaseAdmin
-      .from("matches")
-      .update({ opponent_id: userId, status: "ready" })
-      .eq("id", match.id)
-      .eq("status", "open");
-    if (updErr) throw new Error(updErr.message);
-
-    await supabaseAdmin
-      .from("wallets")
-      .update({ balance_kobo: wallet.balance_kobo - match.stake_kobo })
-      .eq("user_id", userId);
-    await supabaseAdmin.from("transactions").insert({
-      user_id: userId,
-      type: "stake",
-      amount_kobo: -match.stake_kobo,
-      status: "completed",
-      note: match.id,
-      match_id: match.id,
-    });
-    await supabaseAdmin.from("notifications").insert({
-      user_id: match.host_id,
-      title: "Challenge accepted",
-      body: `Someone joined ${match.id}`,
-    });
-
-    const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
+    const { error } = await supabaseAdmin.rpc("match_join", { _uid: userId, _mid: data.matchId.toUpperCase() });
+    if (error) throw new Error(error.message);
+    const { data: row } = await supabase.from("matches").select("*").eq("id", data.matchId.toUpperCase()).single();
     const [hydrated] = await hydrateMatches(supabase, [row], userId);
     return hydrated;
   });
@@ -234,146 +230,13 @@ export const cancelMatch = createServerFn({ method: "POST" })
     z.object({ matchId: z.string().min(4).max(40) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: match } = await supabaseAdmin
-      .from("matches")
-      .select("*")
-      .eq("id", data.matchId.toUpperCase())
-      .maybeSingle();
-    if (!match) throw new Error("Match not found");
-    if (match.host_id !== userId) throw new Error("Only the host can cancel");
-    if (match.status !== "open") throw new Error("Match can no longer be cancelled");
-
-    const { error: updErr } = await supabaseAdmin
-      .from("matches")
-      .update({ status: "cancelled", completed_at: new Date().toISOString() })
-      .eq("id", match.id)
-      .eq("status", "open");
-    if (updErr) throw new Error(updErr.message);
-
-    // Refund host
-    const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", userId).maybeSingle();
-    await supabaseAdmin
-      .from("wallets")
-      .update({ balance_kobo: (w?.balance_kobo ?? 0) + match.stake_kobo })
-      .eq("user_id", userId);
-    await supabaseAdmin.from("transactions").insert({
-      user_id: userId,
-      type: "refund",
-      amount_kobo: match.stake_kobo,
-      status: "completed",
-      note: `${match.id} (cancelled)`,
-      match_id: match.id,
-    });
+    const { error } = await supabaseAdmin.rpc("match_cancel", { _uid: context.userId, _mid: data.matchId.toUpperCase() });
+    if (error) throw new Error(error.message);
     return { ok: true };
   });
 
-
-
 // ============ SERVER-AUTHORITATIVE SCORING ============
-// Players submit their full input log. Server replays deterministically using the
-// match's server_seed and writes the *verified* score. Client-submitted scores are
-// never trusted. When both participants have submitted, the match is finalized
-// (prize + fee + stats + notifications) in a single pass.
-
-async function finalizeMatchIfReady(matchId: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: m } = await supabaseAdmin.from("matches").select("*").eq("id", matchId).maybeSingle();
-  if (!m) return;
-  if (m.status === "completed") return;
-  // Only finalize when both players (when there is an opponent) have a verified score.
-  const hostDone = m.host_score != null;
-  const oppDone = m.opponent_id == null || m.opponent_score != null;
-  if (!hostDone || !oppDone) return;
-
-  const hostScore = m.host_score ?? 0;
-  const oppScore = m.opponent_score ?? 0;
-  const isSolo = m.opponent_id == null;
-
-  // Tiebreaker: when scores are equal, the player who survived more ticks wins.
-  // (Prevents the "always draw on timer expiry" outcome when both hit 0–0 by chance.)
-  let winnerId: string | null;
-  let isDraw = false;
-  if (isSolo) {
-    winnerId = m.host_id;
-  } else if (hostScore !== oppScore) {
-    winnerId = hostScore > oppScore ? m.host_id : m.opponent_id;
-  } else {
-    const seed = seedFromString(m.server_seed as string);
-    const hostTicks = m.host_inputs ? replay(seed, m.host_inputs as Input[]).ticks : 0;
-    const oppTicks = m.opponent_inputs ? replay(seed, m.opponent_inputs as Input[]).ticks : 0;
-    if (hostTicks > oppTicks) winnerId = m.host_id;
-    else if (oppTicks > hostTicks) winnerId = m.opponent_id;
-    else {
-      winnerId = null;
-      isDraw = true;
-    }
-  }
-
-  const pool = m.stake_kobo * (isSolo ? 1 : 2);
-  const fee = isSolo || isDraw ? 0 : Math.floor(pool * 0.1);
-  const prize = pool - fee;
-
-  await supabaseAdmin
-    .from("matches")
-    .update({
-      status: "completed",
-      winner_id: winnerId,
-      completed_at: new Date().toISOString(),
-    })
-    .eq("id", m.id)
-    .neq("status", "completed");
-
-  const participants = [m.host_id, m.opponent_id].filter(Boolean) as string[];
-
-  if (isDraw) {
-    for (const uid of participants) {
-      const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", uid).maybeSingle();
-      await supabaseAdmin.from("wallets").update({ balance_kobo: (w?.balance_kobo ?? 0) + m.stake_kobo }).eq("user_id", uid);
-      await supabaseAdmin.from("transactions").insert({
-        user_id: uid, type: "refund", amount_kobo: m.stake_kobo, status: "completed",
-        note: `${m.id} (draw refund)`, match_id: m.id,
-      });
-      await supabaseAdmin.from("notifications").insert({
-        user_id: uid, title: "Match drawn", body: `${m.id} ended ${hostScore}–${oppScore}`,
-      });
-    }
-  } else if (winnerId) {
-    const loserId = participants.find((p) => p !== winnerId);
-    const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", winnerId).maybeSingle();
-    await supabaseAdmin.from("wallets").update({ balance_kobo: (w?.balance_kobo ?? 0) + prize }).eq("user_id", winnerId);
-    const txs: any[] = [
-      { user_id: winnerId, type: "prize", amount_kobo: prize, status: "completed", note: m.id, match_id: m.id },
-    ];
-    if (fee > 0) txs.push({ user_id: winnerId, type: "fee", amount_kobo: -fee, status: "completed", note: m.id, match_id: m.id });
-    await supabaseAdmin.from("transactions").insert(txs);
-
-    const { data: ws } = await supabaseAdmin.from("user_stats").select("*").eq("user_id", winnerId).maybeSingle();
-    await supabaseAdmin.from("user_stats").update({
-      wins: (ws?.wins ?? 0) + 1,
-      win_streak: (ws?.win_streak ?? 0) + 1,
-      total_winnings_kobo: (ws?.total_winnings_kobo ?? 0) + prize,
-    }).eq("user_id", winnerId);
-
-    if (loserId) {
-      const { data: ls } = await supabaseAdmin.from("user_stats").select("*").eq("user_id", loserId).maybeSingle();
-      await supabaseAdmin.from("user_stats").update({
-        losses: (ls?.losses ?? 0) + 1,
-        win_streak: 0,
-      }).eq("user_id", loserId);
-      await supabaseAdmin.from("notifications").insert([
-        { user_id: winnerId, title: "Prize won", body: `₦${(prize / 100).toLocaleString()} credited from ${m.id}` },
-        { user_id: loserId, title: "Match completed", body: `${m.id} ended ${hostScore}–${oppScore}` },
-      ]);
-    } else {
-      await supabaseAdmin.from("notifications").insert({
-        user_id: winnerId, title: "Solo run complete", body: `Stake refunded for ${m.id}`,
-      });
-    }
-  }
-}
-
 export const submitMatchResult = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { matchId: string; inputs: Input[] }) =>
@@ -389,14 +252,9 @@ export const submitMatchResult = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
     if (!validateInputShape(data.inputs)) throw new Error("Malformed inputs");
 
-    const { data: match } = await supabaseAdmin
-      .from("matches")
-      .select("*")
-      .eq("id", data.matchId)
-      .maybeSingle();
+    const { data: match } = await supabaseAdmin.from("matches").select("*").eq("id", data.matchId).maybeSingle();
     if (!match) throw new Error("Match not found");
     if (match.host_id !== userId && match.opponent_id !== userId) throw new Error("Not a participant");
     if (match.status === "completed") {
@@ -404,28 +262,87 @@ export const submitMatchResult = createServerFn({ method: "POST" })
       const [hydrated] = await hydrateMatches(supabase, [row], userId);
       return hydrated;
     }
-
     const isHost = match.host_id === userId;
     if (isHost && match.host_score != null) throw new Error("Already submitted");
     if (!isHost && match.opponent_score != null) throw new Error("Already submitted");
 
-    // Server-authoritative replay — this is the score that counts.
+    // Anti-cheat: if started_at is known, the submission cannot arrive too soon for the input count.
+    // Each input requires at least one tick wall-clock to produce.
+    const startedMs = match.started_at ? new Date(match.started_at).getTime() : null;
+    if (startedMs != null) {
+      const minElapsed = Math.min(data.inputs.length, TOTAL_TICKS) * TICK_MS;
+      const elapsed = Date.now() - startedMs;
+      // Allow 200ms grace for clock skew.
+      if (elapsed + 200 < minElapsed * 0.8) {
+        throw new Error("Submission too fast");
+      }
+    }
+
+    // Server-authoritative replay
     const seed = seedFromString(match.server_seed as string);
     const verified = replay(seed, data.inputs as Input[]);
 
     const startedAt = match.started_at ?? new Date().toISOString();
+    const nowIso = new Date().toISOString();
     const patch = isHost
-      ? { host_score: verified.score, host_inputs: data.inputs as any, status: "live" as const, started_at: startedAt }
-      : { opponent_score: verified.score, opponent_inputs: data.inputs as any, status: "live" as const, started_at: startedAt };
-
+      ? {
+          host_score: verified.score, host_inputs: data.inputs as any,
+          status: "live" as const, started_at: startedAt, host_submitted_at: nowIso,
+        }
+      : {
+          opponent_score: verified.score, opponent_inputs: data.inputs as any,
+          status: "live" as const, started_at: startedAt, opponent_submitted_at: nowIso,
+        };
     const { error: updErr } = await supabaseAdmin.from("matches").update(patch).eq("id", match.id);
     if (updErr) throw new Error(updErr.message);
 
-    await finalizeMatchIfReady(match.id);
+    await supabaseAdmin.from("match_events").insert({
+      match_id: match.id, actor_id: userId, event: "submitted",
+      details: { score: verified.score, ticks: verified.ticks, role: isHost ? "host" : "opponent" } as any,
+    });
+
+    // Trigger finalize when both done
+    const both = isHost ? match.opponent_score != null : match.host_score != null;
+    if (both || match.opponent_id == null) {
+      // Compute ticks for both sides to break ties.
+      const { data: m2 } = await supabaseAdmin.from("matches").select("host_inputs, opponent_inputs, server_seed").eq("id", match.id).single();
+      const s2 = seedFromString((m2 as any).server_seed);
+      const hostInputs = ((m2 as any).host_inputs ?? []) as Input[];
+      const oppInputs = ((m2 as any).opponent_inputs ?? []) as Input[];
+      const hostTicks = hostInputs.length ? replay(s2, hostInputs).ticks : 0;
+      const oppTicks = oppInputs.length ? replay(s2, oppInputs).ticks : 0;
+      const { error: finErr } = await supabaseAdmin.rpc("match_finalize", {
+        _mid: match.id, _host_ticks: hostTicks, _opp_ticks: oppTicks,
+      });
+      if (finErr) throw new Error(finErr.message);
+    }
 
     const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
     const [hydrated] = await hydrateMatches(supabase, [row], userId);
     return hydrated;
+  });
+
+// Match replay for post-game viewer (participants + admins).
+export const getMatchReplay = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { matchId: string }) => z.object({ matchId: z.string().min(4).max(40) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: m } = await supabaseAdmin.from("matches").select("*").eq("id", data.matchId).maybeSingle();
+    if (!m) throw new Error("Match not found");
+    const { data: roleData } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const isAdmin = !!roleData;
+    if (!isAdmin && m.host_id !== context.userId && m.opponent_id !== context.userId) {
+      throw new Error("Not allowed");
+    }
+    return {
+      id: m.id,
+      seed: m.server_seed as string,
+      hostInputs: (m.host_inputs ?? []) as Input[],
+      opponentInputs: (m.opponent_inputs ?? []) as Input[],
+      hostScore: m.host_score, opponentScore: m.opponent_score,
+      winnerId: m.winner_id, hostId: m.host_id, opponentId: m.opponent_id,
+    };
   });
 
 // ============ WALLET ============
@@ -439,15 +356,12 @@ export const listTransactions = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(100);
     return (data ?? []).map((t: any) => ({
-      id: t.id,
-      type: t.type,
-      amount: toNaira(t.amount_kobo),
-      status: t.status,
-      createdAt: new Date(t.created_at).getTime(),
-      note: t.note ?? undefined,
+      id: t.id, type: t.type, amount: toNaira(t.amount_kobo),
+      status: t.status, createdAt: new Date(t.created_at).getTime(), note: t.note ?? undefined,
     }));
   });
 
+// DEV/DEMO deposit — not for production. Real-money deposits must go through a payment provider webhook.
 export const deposit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { amount: number; note?: string }) =>
@@ -456,36 +370,67 @@ export const deposit = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const kobo = toKobo(data.amount);
-    const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", context.userId).maybeSingle();
-    await supabaseAdmin.from("wallets").update({ balance_kobo: (w?.balance_kobo ?? 0) + kobo }).eq("user_id", context.userId);
+    await supabaseAdmin.rpc("wallet_credit_locked", { _uid: context.userId, _amount: kobo });
     await supabaseAdmin.from("transactions").insert({
-      user_id: context.userId,
-      type: "deposit",
-      amount_kobo: kobo,
-      status: "completed",
-      note: data.note ?? "Paystack card",
+      user_id: context.userId, type: "deposit", amount_kobo: kobo, status: "completed",
+      note: data.note ?? "Test deposit (no payment provider configured)",
     });
     return { ok: true };
   });
 
-export const withdraw = createServerFn({ method: "POST" })
+// Withdrawals now go to a queue for manual review. Funds are reserved (debited) only on admin approval.
+export const requestWithdrawal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { amount: number; note?: string }) =>
-    z.object({ amount: z.number().int().min(50).max(10_000_000), note: z.string().max(100).optional() }).parse(d),
+  .inputValidator((d: { amount: number; bankName: string; accountNumber: string; accountName: string }) =>
+    z
+      .object({
+        amount: z.number().int().min(500).max(10_000_000),
+        bankName: z.string().trim().min(2).max(80),
+        accountNumber: z.string().trim().regex(/^\d{8,12}$/, "Enter a valid account number"),
+        accountName: z.string().trim().min(2).max(120),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const kobo = toKobo(data.amount);
     const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", context.userId).maybeSingle();
+    const kobo = toKobo(data.amount);
     if (!w || w.balance_kobo < kobo) throw new Error("Insufficient balance");
-    await supabaseAdmin.from("wallets").update({ balance_kobo: w.balance_kobo - kobo }).eq("user_id", context.userId);
-    await supabaseAdmin.from("transactions").insert({
-      user_id: context.userId,
-      type: "withdraw",
-      amount_kobo: -kobo,
-      status: "pending",
-      note: data.note ?? "Bank transfer",
-    });
+    const { data: pending } = await supabaseAdmin
+      .from("withdrawal_requests").select("id").eq("user_id", context.userId).eq("status", "pending").maybeSingle();
+    if (pending) throw new Error("You already have a pending withdrawal");
+    await supabaseAdmin.from("withdrawal_requests").insert({
+      user_id: context.userId, amount_kobo: kobo,
+      bank_name: data.bankName, account_number: data.accountNumber, account_name: data.accountName,
+    } as any);
+    return { ok: true };
+  });
+
+export const listMyWithdrawals = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("withdrawal_requests").select("*")
+      .eq("user_id", context.userId).order("created_at", { ascending: false });
+    return data ?? [];
+  });
+
+// Kept for backwards-compat with existing wallet UI; routes to queue.
+export const withdraw = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { amount: number; note?: string }) =>
+    z.object({ amount: z.number().int().min(500).max(10_000_000), note: z.string().max(100).optional() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    // Treat note as "BankName ****1234" for demo path; production uses requestWithdrawal.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", context.userId).maybeSingle();
+    const kobo = toKobo(data.amount);
+    if (!w || w.balance_kobo < kobo) throw new Error("Insufficient balance");
+    await supabaseAdmin.from("withdrawal_requests").insert({
+      user_id: context.userId, amount_kobo: kobo,
+      bank_name: data.note ?? "Bank transfer", account_number: "0000000000", account_name: "Pending KYC",
+    } as any);
     return { ok: true };
   });
 
@@ -500,8 +445,7 @@ export const getLeaderboard = createServerFn({ method: "GET" })
       .limit(50);
     const ids = (stats ?? []).map((s: any) => s.user_id);
     const { data: profiles } = await context.supabase
-      .from("profiles")
-      .select("id, username, avatar_seed")
+      .from("profiles").select("id, username, avatar_seed")
       .in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
     const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
     return (stats ?? []).map((s: any) => {
@@ -511,8 +455,7 @@ export const getLeaderboard = createServerFn({ method: "GET" })
         username: p?.username ? `@${p.username}` : "@player",
         avatarSeed: p?.avatar_seed ?? "x",
         totalWinnings: toNaira(s.total_winnings_kobo),
-        wins: s.wins,
-        winStreak: s.win_streak,
+        wins: s.wins, winStreak: s.win_streak,
       };
     });
   });
@@ -522,16 +465,10 @@ export const listNotifications = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { data } = await context.supabase
-      .from("notifications")
-      .select("*")
-      .eq("user_id", context.userId)
-      .order("created_at", { ascending: false })
-      .limit(50);
+      .from("notifications").select("*").eq("user_id", context.userId)
+      .order("created_at", { ascending: false }).limit(50);
     return (data ?? []).map((n: any) => ({
-      id: n.id,
-      title: n.title,
-      body: n.body,
-      read: n.read,
+      id: n.id, title: n.title, body: n.body, read: n.read,
       createdAt: new Date(n.created_at).getTime(),
     }));
   });
@@ -540,6 +477,34 @@ export const markAllNotificationsRead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await context.supabase.from("notifications").update({ read: true }).eq("user_id", context.userId).eq("read", false);
+    return { ok: true };
+  });
+
+// ============ ACCOUNT ============
+export const deleteMyAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { confirm: string }) =>
+    z.object({ confirm: z.string() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    if (data.confirm !== "DELETE") throw new Error('Type "DELETE" to confirm');
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Block delete if there's money in wallet or pending withdrawals or active matches
+    const [{ data: wallet }, { data: pendingW }, { data: activeM }] = await Promise.all([
+      supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", context.userId).maybeSingle(),
+      supabaseAdmin.from("withdrawal_requests").select("id").eq("user_id", context.userId).eq("status", "pending").maybeSingle(),
+      supabaseAdmin.from("matches").select("id").or(`host_id.eq.${context.userId},opponent_id.eq.${context.userId}`).in("status", ["open", "ready", "live"]).maybeSingle(),
+    ]);
+    if ((wallet?.balance_kobo ?? 0) > 0) throw new Error("Withdraw your balance before deleting");
+    if (pendingW) throw new Error("You have a pending withdrawal");
+    if (activeM) throw new Error("You have an active match in progress");
+    // Anonymize profile (keep ledger for AML compliance) and delete auth user.
+    await supabaseAdmin.from("profiles").update({
+      username: `deleted_${context.userId.slice(0, 8)}`,
+      full_name: null, email: null, phone: null, deleted_at: new Date().toISOString(),
+    } as any).eq("id", context.userId);
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(context.userId);
+    if (error) throw new Error(error.message);
     return { ok: true };
   });
 
@@ -553,10 +518,7 @@ async function assertAdmin(supabase: any, userId: string) {
 export const getMyAdminStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
+    const { data } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [{ data: roles }, { data: adminRows }, { data: profile }] = await Promise.all([
       supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId),
@@ -564,10 +526,8 @@ export const getMyAdminStatus = createServerFn({ method: "GET" })
       supabaseAdmin.from("profiles").select("username, email").eq("id", context.userId).maybeSingle(),
     ]);
     return {
-      isAdmin: !!data,
-      userId: context.userId,
-      username: profile?.username ?? null,
-      email: profile?.email ?? null,
+      isAdmin: !!data, userId: context.userId,
+      username: profile?.username ?? null, email: (profile as any)?.email ?? null,
       roles: (roles ?? []).map((r: any) => r.role as string),
       adminExists: (adminRows ?? []).length > 0,
     };
@@ -596,48 +556,26 @@ export const fileDispute = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: match } = await supabaseAdmin
-      .from("matches")
-      .select("id, host_id, opponent_id, status")
-      .eq("id", data.matchId)
-      .maybeSingle();
+      .from("matches").select("id, host_id, opponent_id, status").eq("id", data.matchId).maybeSingle();
     if (!match) throw new Error("Match not found");
     if (match.host_id !== userId && match.opponent_id !== userId)
       throw new Error("Only match participants can file a dispute");
     if (match.status !== "completed")
       throw new Error("You can only dispute completed matches");
-
-    // Prevent duplicate pending disputes from the same reporter on the same match.
     const { data: existing } = await supabase
-      .from("disputes")
-      .select("id")
-      .eq("match_id", data.matchId)
-      .eq("reporter_id", userId)
-      .eq("status", "pending")
-      .maybeSingle();
+      .from("disputes").select("id")
+      .eq("match_id", data.matchId).eq("reporter_id", userId).eq("status", "pending").maybeSingle();
     if (existing) throw new Error("You already have a pending dispute on this match");
-
-    const { data: row, error } = await supabase
-      .from("disputes")
-      .insert({
-        match_id: data.matchId,
-        reporter_id: userId,
-        reason: data.reason,
-        evidence: data.evidence ?? null,
-      })
-      .select("*")
-      .single();
+    const { data: row, error } = await supabase.from("disputes").insert({
+      match_id: data.matchId, reporter_id: userId,
+      reason: data.reason, evidence: data.evidence ?? null,
+    }).select("*").single();
     if (error) throw new Error(error.message);
-
-    // Notify admins
-    const { data: admins } = await supabaseAdmin
-      .from("user_roles")
-      .select("user_id")
-      .eq("role", "admin");
+    const { data: admins } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
     if (admins && admins.length) {
       await supabaseAdmin.from("notifications").insert(
         admins.map((a: any) => ({
-          user_id: a.user_id,
-          title: "New dispute filed",
+          user_id: a.user_id, title: "New dispute filed",
           body: `${data.matchId}: ${data.reason.slice(0, 80)}`,
         })),
       );
@@ -649,9 +587,7 @@ export const listMyDisputes = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { data } = await context.supabase
-      .from("disputes")
-      .select("*")
-      .eq("reporter_id", context.userId)
+      .from("disputes").select("*").eq("reporter_id", context.userId)
       .order("created_at", { ascending: false });
     return data ?? [];
   });
@@ -662,10 +598,7 @@ export const adminListDisputes = createServerFn({ method: "GET" })
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: disputes } = await supabaseAdmin
-      .from("disputes")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(200);
+      .from("disputes").select("*").order("created_at", { ascending: false }).limit(200);
     const reporterIds = Array.from(new Set((disputes ?? []).map((d: any) => d.reporter_id)));
     const matchIds = Array.from(new Set((disputes ?? []).map((d: any) => d.match_id)));
     const [{ data: profiles }, { data: matches }] = await Promise.all([
@@ -673,8 +606,7 @@ export const adminListDisputes = createServerFn({ method: "GET" })
         ? supabaseAdmin.from("profiles").select("id, username").in("id", reporterIds)
         : Promise.resolve({ data: [] as any[] }),
       matchIds.length
-        ? supabaseAdmin
-            .from("matches")
+        ? supabaseAdmin.from("matches")
             .select("id, host_id, opponent_id, host_score, opponent_score, winner_id, stake_kobo, status, completed_at")
             .in("id", matchIds)
         : Promise.resolve({ data: [] as any[] }),
@@ -702,58 +634,34 @@ export const adminResolveDispute = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: dispute } = await supabaseAdmin
-      .from("disputes")
-      .select("*")
-      .eq("id", data.disputeId)
-      .maybeSingle();
+    const { data: dispute } = await supabaseAdmin.from("disputes").select("*").eq("id", data.disputeId).maybeSingle();
     if (!dispute) throw new Error("Dispute not found");
     if (dispute.status !== "pending") throw new Error("Dispute already resolved");
-
-    await supabaseAdmin
-      .from("disputes")
-      .update({
-        status: data.decision,
-        admin_note: data.note ?? null,
-        resolver_id: context.userId,
-        resolved_at: new Date().toISOString(),
-      })
-      .eq("id", data.disputeId);
-
-    // "refunded" decision returns the reporter's stake from the match.
+    await supabaseAdmin.from("disputes").update({
+      status: data.decision, admin_note: data.note ?? null,
+      resolver_id: context.userId, resolved_at: new Date().toISOString(),
+    }).eq("id", data.disputeId);
     if (data.decision === "refunded") {
-      const { data: match } = await supabaseAdmin
-        .from("matches")
-        .select("stake_kobo")
-        .eq("id", dispute.match_id)
-        .maybeSingle();
+      const { data: match } = await supabaseAdmin.from("matches").select("stake_kobo").eq("id", dispute.match_id).maybeSingle();
       if (match) {
-        const { data: w } = await supabaseAdmin
-          .from("wallets")
-          .select("balance_kobo")
-          .eq("user_id", dispute.reporter_id)
-          .maybeSingle();
-        await supabaseAdmin
-          .from("wallets")
-          .update({ balance_kobo: (w?.balance_kobo ?? 0) + match.stake_kobo })
-          .eq("user_id", dispute.reporter_id);
+        await supabaseAdmin.rpc("wallet_credit_locked", { _uid: dispute.reporter_id, _amount: match.stake_kobo });
         await supabaseAdmin.from("transactions").insert({
-          user_id: dispute.reporter_id,
-          type: "refund",
-          amount_kobo: match.stake_kobo,
-          status: "completed",
-          note: `${dispute.match_id} (dispute refund)`,
-          match_id: dispute.match_id,
+          user_id: dispute.reporter_id, type: "refund",
+          amount_kobo: match.stake_kobo, status: "completed",
+          note: `${dispute.match_id} (dispute refund)`, match_id: dispute.match_id,
         });
       }
     }
-
     await supabaseAdmin.from("notifications").insert({
       user_id: dispute.reporter_id,
       title: `Dispute ${data.decision}`,
       body: `${dispute.match_id}${data.note ? `: ${data.note.slice(0, 100)}` : ""}`,
     });
-
+    await supabaseAdmin.from("audit_log").insert({
+      actor_id: context.userId, action: "dispute_resolve",
+      target_table: "disputes", target_id: data.disputeId,
+      details: { decision: data.decision, note: data.note ?? null } as any,
+    });
     return { ok: true };
   });
 
@@ -762,11 +670,170 @@ export const adminListMatches = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
-      .from("matches")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(50);
+    const { data } = await supabaseAdmin.from("matches").select("*")
+      .order("created_at", { ascending: false }).limit(50);
     return hydrateMatches(supabaseAdmin, data ?? []);
   });
 
+// ============ ADMIN: USERS ============
+export const adminSearchUsers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { q: string }) =>
+    z.object({ q: z.string().trim().max(120) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const q = data.q.replace(/^@/, "");
+    let query = supabaseAdmin.from("profiles").select("id, username, email, phone, is_suspended, suspended_reason, kyc_status, created_at, dob").order("created_at", { ascending: false }).limit(25);
+    if (q.length >= 2) query = query.or(`username.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%`);
+    const { data: rows, error } = await query;
+    if (error) throw new Error(error.message);
+    const ids = (rows ?? []).map((r: any) => r.id);
+    const { data: wallets } = ids.length
+      ? await supabaseAdmin.from("wallets").select("user_id, balance_kobo").in("user_id", ids)
+      : { data: [] as any[] };
+    const wBy = new Map((wallets ?? []).map((w: any) => [w.user_id, w.balance_kobo]));
+    return (rows ?? []).map((r: any) => ({
+      id: r.id, username: r.username, email: r.email, phone: r.phone,
+      isSuspended: !!r.is_suspended, suspendedReason: r.suspended_reason,
+      kycStatus: r.kyc_status, dob: r.dob,
+      balance: toNaira(wBy.get(r.id) ?? 0),
+      createdAt: r.created_at,
+    }));
+  });
+
+export const adminSetSuspended = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string; suspend: boolean; reason?: string }) =>
+    z.object({ userId: z.string().uuid(), suspend: z.boolean(), reason: z.string().max(300).optional() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.rpc("user_set_suspended", {
+      _admin: context.userId, _uid: data.userId, _suspend: data.suspend, _reason: data.reason ?? "",
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const adminWalletAdjust = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string; delta: number; reason: string }) =>
+    z.object({
+      userId: z.string().uuid(),
+      delta: z.number().int().min(-10_000_000).max(10_000_000),
+      reason: z.string().trim().min(3).max(300),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.rpc("wallet_admin_adjust", {
+      _admin: context.userId, _uid: data.userId, _delta: toKobo(data.delta), _reason: data.reason,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ============ ADMIN: WITHDRAWALS ============
+export const adminListWithdrawals = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin.from("withdrawal_requests").select("*")
+      .order("created_at", { ascending: false }).limit(100);
+    const ids = Array.from(new Set((data ?? []).map((d: any) => d.user_id)));
+    const { data: profiles } = ids.length
+      ? await supabaseAdmin.from("profiles").select("id, username, email").in("id", ids)
+      : { data: [] as any[] };
+    const pBy = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+    return (data ?? []).map((r: any) => ({
+      ...r,
+      amount: toNaira(r.amount_kobo),
+      profile: pBy.get(r.user_id) ?? null,
+    }));
+  });
+
+export const adminReviewWithdrawal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; decision: "approve" | "reject" | "mark_paid"; note?: string }) =>
+    z.object({
+      id: z.string().uuid(),
+      decision: z.enum(["approve", "reject", "mark_paid"]),
+      note: z.string().max(500).optional(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: req } = await supabaseAdmin.from("withdrawal_requests").select("*").eq("id", data.id).maybeSingle();
+    if (!req) throw new Error("Withdrawal not found");
+
+    if (data.decision === "approve") {
+      if (req.status !== "pending") throw new Error("Already reviewed");
+      // Debit wallet now that admin approved.
+      const { error: debErr } = await supabaseAdmin.rpc("wallet_debit_locked", {
+        _uid: req.user_id, _amount: req.amount_kobo,
+      });
+      if (debErr) throw new Error(debErr.message);
+      await supabaseAdmin.from("transactions").insert({
+        user_id: req.user_id, type: "withdraw", amount_kobo: -req.amount_kobo,
+        status: "completed", note: `withdrawal ${req.id} approved`,
+      });
+      await supabaseAdmin.from("withdrawal_requests").update({
+        status: "approved", admin_note: data.note ?? null,
+        reviewed_by: context.userId, reviewed_at: new Date().toISOString(),
+      }).eq("id", req.id);
+      await supabaseAdmin.from("notifications").insert({
+        user_id: req.user_id, title: "Withdrawal approved",
+        body: `₦${(req.amount_kobo / 100).toLocaleString()} will be sent to your bank`,
+      });
+    } else if (data.decision === "reject") {
+      await supabaseAdmin.from("withdrawal_requests").update({
+        status: "rejected", admin_note: data.note ?? null,
+        reviewed_by: context.userId, reviewed_at: new Date().toISOString(),
+      }).eq("id", req.id);
+      await supabaseAdmin.from("notifications").insert({
+        user_id: req.user_id, title: "Withdrawal rejected",
+        body: data.note ?? "Your withdrawal was rejected",
+      });
+    } else if (data.decision === "mark_paid") {
+      if (req.status !== "approved") throw new Error("Must approve first");
+      await supabaseAdmin.from("withdrawal_requests").update({
+        status: "paid", admin_note: data.note ?? null,
+      }).eq("id", req.id);
+      await supabaseAdmin.from("notifications").insert({
+        user_id: req.user_id, title: "Withdrawal paid",
+        body: `₦${(req.amount_kobo / 100).toLocaleString()} has been sent`,
+      });
+    }
+
+    await supabaseAdmin.from("audit_log").insert({
+      actor_id: context.userId, action: `withdrawal_${data.decision}`,
+      target_table: "withdrawal_requests", target_id: req.id,
+      details: { note: data.note ?? null } as any,
+    });
+    return { ok: true };
+  });
+
+// Admin metrics for the dashboard.
+export const adminMetrics = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const [{ count: usersToday }, { count: matchesToday }, { count: pendingDisp }, { count: pendingW }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", since),
+      supabaseAdmin.from("matches").select("id", { count: "exact", head: true }).gte("created_at", since),
+      supabaseAdmin.from("disputes").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabaseAdmin.from("withdrawal_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    ]);
+    return {
+      newUsers24h: usersToday ?? 0,
+      matches24h: matchesToday ?? 0,
+      pendingDisputes: pendingDisp ?? 0,
+      pendingWithdrawals: pendingW ?? 0,
+    };
+  });

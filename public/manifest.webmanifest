@@ -1,0 +1,14 @@
+{
+  "name": "Snake Duel",
+  "short_name": "SnakeDuel",
+  "description": "Play Snake head-to-head for real cash.",
+  "start_url": "/home",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    { "src": "/favicon.ico", "sizes": "any", "type": "image/x-icon" }
+  ]
+}
