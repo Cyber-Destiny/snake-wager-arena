@@ -13,6 +13,8 @@ import {
   adminListMatches,
   adminOps,
 } from "@/lib/api.functions";
+import { adminListIntents, adminPaystackRefund } from "@/lib/paystack.functions";
+
 import { ngn } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/admin")({
