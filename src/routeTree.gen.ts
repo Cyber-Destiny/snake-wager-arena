@@ -29,6 +29,8 @@ import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedResultIdRouteImport } from './routes/_authenticated/result.$id'
 import { Route as AuthenticatedPlayIdRouteImport } from './routes/_authenticated/play.$id'
 import { Route as AuthenticatedMatchIdRouteImport } from './routes/_authenticated/match.$id'
+import { Route as ApiPublicHooksHealthRouteImport } from './routes/api/public/hooks/health'
+import { Route as ApiPublicHooksClientErrorRouteImport } from './routes/api/public/hooks/client-error'
 import { Route as ApiPublicHooksCancelStaleRouteImport } from './routes/api/public/hooks/cancel-stale'
 
 const TermsRoute = TermsRouteImport.update({
@@ -132,6 +134,17 @@ const AuthenticatedMatchIdRoute = AuthenticatedMatchIdRouteImport.update({
   path: '/match/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicHooksHealthRoute = ApiPublicHooksHealthRouteImport.update({
+  id: '/api/public/hooks/health',
+  path: '/api/public/hooks/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHooksClientErrorRoute =
+  ApiPublicHooksClientErrorRouteImport.update({
+    id: '/api/public/hooks/client-error',
+    path: '/api/public/hooks/client-error',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksCancelStaleRoute =
   ApiPublicHooksCancelStaleRouteImport.update({
     id: '/api/public/hooks/cancel-stale',
@@ -160,6 +173,8 @@ export interface FileRoutesByFullPath {
   '/play/$id': typeof AuthenticatedPlayIdRoute
   '/result/$id': typeof AuthenticatedResultIdRoute
   '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
+  '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
+  '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -182,6 +197,8 @@ export interface FileRoutesByTo {
   '/play/$id': typeof AuthenticatedPlayIdRoute
   '/result/$id': typeof AuthenticatedResultIdRoute
   '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
+  '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
+  '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +223,8 @@ export interface FileRoutesById {
   '/_authenticated/play/$id': typeof AuthenticatedPlayIdRoute
   '/_authenticated/result/$id': typeof AuthenticatedResultIdRoute
   '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
+  '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
+  '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -230,6 +249,8 @@ export interface FileRouteTypes {
     | '/play/$id'
     | '/result/$id'
     | '/api/public/hooks/cancel-stale'
+    | '/api/public/hooks/client-error'
+    | '/api/public/hooks/health'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -252,6 +273,8 @@ export interface FileRouteTypes {
     | '/play/$id'
     | '/result/$id'
     | '/api/public/hooks/cancel-stale'
+    | '/api/public/hooks/client-error'
+    | '/api/public/hooks/health'
   id:
     | '__root__'
     | '/'
@@ -275,6 +298,8 @@ export interface FileRouteTypes {
     | '/_authenticated/play/$id'
     | '/_authenticated/result/$id'
     | '/api/public/hooks/cancel-stale'
+    | '/api/public/hooks/client-error'
+    | '/api/public/hooks/health'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -286,6 +311,8 @@ export interface RootRouteChildren {
   ResponsibleGamingRoute: typeof ResponsibleGamingRoute
   TermsRoute: typeof TermsRoute
   ApiPublicHooksCancelStaleRoute: typeof ApiPublicHooksCancelStaleRoute
+  ApiPublicHooksClientErrorRoute: typeof ApiPublicHooksClientErrorRoute
+  ApiPublicHooksHealthRoute: typeof ApiPublicHooksHealthRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -430,6 +457,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMatchIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/hooks/health': {
+      id: '/api/public/hooks/health'
+      path: '/api/public/hooks/health'
+      fullPath: '/api/public/hooks/health'
+      preLoaderRoute: typeof ApiPublicHooksHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/client-error': {
+      id: '/api/public/hooks/client-error'
+      path: '/api/public/hooks/client-error'
+      fullPath: '/api/public/hooks/client-error'
+      preLoaderRoute: typeof ApiPublicHooksClientErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/cancel-stale': {
       id: '/api/public/hooks/cancel-stale'
       path: '/api/public/hooks/cancel-stale'
@@ -484,7 +525,19 @@ const rootRouteChildren: RootRouteChildren = {
   ResponsibleGamingRoute: ResponsibleGamingRoute,
   TermsRoute: TermsRoute,
   ApiPublicHooksCancelStaleRoute: ApiPublicHooksCancelStaleRoute,
+  ApiPublicHooksClientErrorRoute: ApiPublicHooksClientErrorRoute,
+  ApiPublicHooksHealthRoute: ApiPublicHooksHealthRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
