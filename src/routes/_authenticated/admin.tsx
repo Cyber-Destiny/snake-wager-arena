@@ -207,7 +207,10 @@ function AdminPage() {
           </section>
         )}
 
+        <IntentsPanel />
+
         <OpsPanel data={opsQ.data} loading={opsQ.isLoading} />
+
       </div>
     </MobileFrame>
   );
