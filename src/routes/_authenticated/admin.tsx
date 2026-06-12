@@ -11,6 +11,7 @@ import {
   adminListDisputes,
   adminResolveDispute,
   adminListMatches,
+  adminOps,
 } from "@/lib/api.functions";
 import { ngn } from "@/lib/format";
 
@@ -26,6 +27,7 @@ function AdminPage() {
   const listDisp = useServerFn(adminListDisputes);
   const listM = useServerFn(adminListMatches);
   const resolveFn = useServerFn(adminResolveDispute);
+  const opsFn = useServerFn(adminOps);
 
   const statusQ = useQuery({ queryKey: ["isAdmin"], queryFn: () => getStatus() });
   const isAdmin = !!statusQ.data?.isAdmin;
@@ -42,6 +44,12 @@ function AdminPage() {
     queryFn: () => listM(),
     enabled: isAdmin,
     refetchInterval: 8000,
+  });
+  const opsQ = useQuery({
+    queryKey: ["admin", "ops"],
+    queryFn: () => opsFn(),
+    enabled: isAdmin,
+    refetchInterval: 15000,
   });
 
   const resolveMut = useMutation({
@@ -196,8 +204,114 @@ function AdminPage() {
             </div>
           </section>
         )}
+
+        <OpsPanel data={opsQ.data} loading={opsQ.isLoading} />
       </div>
     </MobileFrame>
+  );
+}
+
+function OpsPanel({ data, loading }: { data: any; loading: boolean }) {
+  if (loading && !data) {
+    return (
+      <section>
+        <SectionLabel>Ops</SectionLabel>
+        <div className="h-24 animate-pulse rounded-xl border border-border bg-muted/10" />
+      </section>
+    );
+  }
+  if (!data) return null;
+  const integrityOk = data.walletIntegrity.deltaKobo === 0;
+  const stuckCount = (data.stuckMatches ?? []).length;
+  const lastHeartbeat = (data.heartbeat ?? []).find((h: any) => h.job === "match_auto_cancel_stale");
+  const heartbeatStale =
+    !lastHeartbeat ||
+    Date.now() - new Date(lastHeartbeat.last_run_at).getTime() > 30 * 60 * 1000;
+
+  return (
+    <section className="space-y-4">
+      <SectionLabel>Ops</SectionLabel>
+
+      <div className="grid grid-cols-2 gap-2">
+        <OpsStat label="Stuck matches" value={String(stuckCount)} bad={stuckCount > 0} />
+        <OpsStat label="Pending payouts" value={String(data.pendingWithdrawals)} />
+        <OpsStat label="Failed payouts" value={String(data.failedWithdrawals)} bad={data.failedWithdrawals > 0} />
+        <OpsStat
+          label="Wallet vs ledger"
+          value={`₦${ngn(Math.abs(data.walletIntegrity.deltaKobo) / 100)}`}
+          bad={!integrityOk}
+          hint={integrityOk ? "balanced" : "mismatch"}
+        />
+      </div>
+
+      <div className="rounded-xl border border-border bg-muted/10 p-3">
+        <p className="text-mono text-[10px] uppercase text-muted-foreground">Cron heartbeat</p>
+        <p className={`mt-1 text-xs ${heartbeatStale ? "text-danger" : "text-foreground"}`}>
+          {lastHeartbeat
+            ? `match_auto_cancel_stale · ${new Date(lastHeartbeat.last_run_at).toLocaleString()}`
+            : "No heartbeat recorded yet"}
+          {heartbeatStale && " (stale)"}
+        </p>
+      </div>
+
+      {stuckCount > 0 && (
+        <div>
+          <p className="mb-2 text-mono text-[10px] uppercase text-muted-foreground">Stuck matches ({stuckCount})</p>
+          <div className="space-y-1">
+            {(data.stuckMatches as any[]).slice(0, 8).map((m) => (
+              <Link
+                key={m.id}
+                to="/result/$id"
+                params={{ id: m.id }}
+                className="flex items-center justify-between rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-mono text-[11px]"
+              >
+                <span>{m.id}</span>
+                <span className="text-muted-foreground">
+                  {m.status} · {new Date(m.created_at).toLocaleTimeString()}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div>
+        <p className="mb-2 text-mono text-[10px] uppercase text-muted-foreground">
+          Recent errors ({(data.errors ?? []).length})
+        </p>
+        {(data.errors ?? []).length === 0 ? (
+          <p className="rounded-xl border border-border bg-muted/10 p-3 text-center text-xs text-muted-foreground">
+            No errors logged.
+          </p>
+        ) : (
+          <div className="space-y-1">
+            {(data.errors as any[]).slice(0, 15).map((e) => (
+              <div key={e.id} className="rounded-lg border border-border bg-muted/10 px-3 py-2">
+                <div className="flex items-center justify-between text-mono text-[10px] uppercase text-muted-foreground">
+                  <span>{e.source} · {e.route ?? "—"}</span>
+                  <span>{new Date(e.created_at).toLocaleTimeString()}</span>
+                </div>
+                <p className="mt-1 break-words text-xs">{e.message}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function OpsStat({ label, value, bad, hint }: { label: string; value: string; bad?: boolean; hint?: string }) {
+  return (
+    <div
+      className={`rounded-xl border p-3 ${
+        bad ? "border-danger/40 bg-danger/5" : "border-border bg-muted/10"
+      }`}
+    >
+      <p className="text-mono text-[10px] uppercase text-muted-foreground">{label}</p>
+      <p className={`mt-1 text-display text-lg font-black ${bad ? "text-danger" : ""}`}>{value}</p>
+      {hint && <p className="text-[10px] text-muted-foreground">{hint}</p>}
+    </div>
   );
 }
 

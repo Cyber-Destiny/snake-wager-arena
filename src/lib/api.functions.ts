@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { replay, seedFromString, validateInputShape, TOTAL_TICKS, TICK_MS, type Input } from "./snake-engine";
+import { enforceRateLimit, logServerError } from "./server-ops";
 
 const toKobo = (naira: number) => Math.round(naira * 100);
 const toNaira = (kobo: number | null | undefined) => (kobo == null ? 0 : Math.round(kobo) / 100);
@@ -187,6 +188,7 @@ export const createMatch = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await enforceRateLimit(supabase, userId, "match_create");
     const stakeKobo = toKobo(data.stake);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -216,6 +218,7 @@ export const joinMatch = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await enforceRateLimit(supabase, userId, "match_join");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.rpc("match_join", { _uid: userId, _mid: data.matchId.toUpperCase() });
     if (error) throw new Error(error.message);
@@ -230,6 +233,7 @@ export const cancelMatch = createServerFn({ method: "POST" })
     z.object({ matchId: z.string().min(4).max(40) }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await enforceRateLimit(context.supabase, context.userId, "match_cancel");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.rpc("match_cancel", { _uid: context.userId, _mid: data.matchId.toUpperCase() });
     if (error) throw new Error(error.message);
@@ -251,6 +255,7 @@ export const submitMatchResult = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await enforceRateLimit(supabase, userId, "match_submit");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (!validateInputShape(data.inputs)) throw new Error("Malformed inputs");
 
@@ -314,7 +319,10 @@ export const submitMatchResult = createServerFn({ method: "POST" })
       const { error: finErr } = await supabaseAdmin.rpc("match_finalize", {
         _mid: match.id, _host_ticks: hostTicks, _opp_ticks: oppTicks,
       });
-      if (finErr) throw new Error(finErr.message);
+      if (finErr) {
+        await logServerError({ source: "server", route: "submitMatchResult/finalize", userId, message: finErr.message, meta: { matchId: match.id } });
+        throw new Error(finErr.message);
+      }
     }
 
     const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
@@ -368,6 +376,7 @@ export const deposit = createServerFn({ method: "POST" })
     z.object({ amount: z.number().int().min(50).max(10_000_000), note: z.string().max(100).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await enforceRateLimit(context.supabase, context.userId, "wallet_deposit");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const kobo = toKobo(data.amount);
     await supabaseAdmin.rpc("wallet_credit_locked", { _uid: context.userId, _amount: kobo });
@@ -392,6 +401,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    await enforceRateLimit(context.supabase, context.userId, "wallet_withdraw");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", context.userId).maybeSingle();
     const kobo = toKobo(data.amount);
@@ -422,6 +432,7 @@ export const withdraw = createServerFn({ method: "POST" })
     z.object({ amount: z.number().int().min(500).max(10_000_000), note: z.string().max(100).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await enforceRateLimit(context.supabase, context.userId, "wallet_withdraw");
     // Treat note as "BankName ****1234" for demo path; production uses requestWithdrawal.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", context.userId).maybeSingle();
@@ -554,6 +565,7 @@ export const fileDispute = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await enforceRateLimit(supabase, userId, "dispute_file");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: match } = await supabaseAdmin
       .from("matches").select("id, host_id, opponent_id, status").eq("id", data.matchId).maybeSingle();
@@ -835,5 +847,58 @@ export const adminMetrics = createServerFn({ method: "GET" })
       matches24h: matchesToday ?? 0,
       pendingDisputes: pendingDisp ?? 0,
       pendingWithdrawals: pendingW ?? 0,
+    };
+  });
+
+// ============ ADMIN: OPS DASHBOARD ============
+export const adminOps = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const stuckCutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const [
+      { data: errors },
+      { data: stuckRows },
+      { count: pendingW },
+      { count: failedW },
+      { data: heartbeat },
+    ] = await Promise.all([
+      supabaseAdmin
+        .from("error_log")
+        .select("id, created_at, source, route, message, user_id")
+        .order("created_at", { ascending: false })
+        .limit(50),
+      supabaseAdmin
+        .from("matches")
+        .select("id, status, created_at, host_id, opponent_id, stake_kobo")
+        .in("status", ["ready", "live"])
+        .lt("created_at", stuckCutoff)
+        .order("created_at", { ascending: true })
+        .limit(50),
+      supabaseAdmin.from("withdrawal_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabaseAdmin.from("withdrawal_requests").select("id", { count: "exact", head: true }).eq("status", "failed"),
+      supabaseAdmin.from("cron_heartbeat").select("*"),
+    ]);
+
+    const { data: walletRows } = await supabaseAdmin.from("wallets").select("balance_kobo");
+    const { data: txRows } = await supabaseAdmin
+      .from("transactions")
+      .select("amount_kobo")
+      .eq("status", "completed");
+    const walletTotal = (walletRows ?? []).reduce((s: number, r: any) => s + (r.balance_kobo ?? 0), 0);
+    const txTotal = (txRows ?? []).reduce((s: number, r: any) => s + (r.amount_kobo ?? 0), 0);
+
+    return {
+      errors: errors ?? [],
+      stuckMatches: stuckRows ?? [],
+      pendingWithdrawals: pendingW ?? 0,
+      failedWithdrawals: failedW ?? 0,
+      heartbeat: heartbeat ?? [],
+      walletIntegrity: {
+        walletTotalKobo: walletTotal,
+        txTotalKobo: txTotal,
+        deltaKobo: walletTotal - txTotal,
+      },
     };
   });
