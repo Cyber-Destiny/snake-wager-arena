@@ -173,7 +173,8 @@ export const listMatches = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) throw new Error(error.message);
-    return hydrateMatches(supabase, data ?? [], userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return hydrateMatches(supabaseAdmin, data ?? [], userId);
   });
 
 export const createMatch = createServerFn({ method: "POST" })
@@ -206,8 +207,8 @@ export const createMatch = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
 
-    const { data: row } = await supabase.from("matches").select("*").eq("id", matchId).single();
-    const [hydrated] = await hydrateMatches(supabase, [row], userId);
+    const { data: row } = await supabaseAdmin.from("matches").select("*").eq("id", matchId).single();
+    const [hydrated] = await hydrateMatches(supabaseAdmin, [row], userId);
     return hydrated;
   });
 
@@ -222,10 +223,11 @@ export const joinMatch = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.rpc("match_join", { _uid: userId, _mid: data.matchId.toUpperCase() });
     if (error) throw new Error(error.message);
-    const { data: row } = await supabase.from("matches").select("*").eq("id", data.matchId.toUpperCase()).single();
-    const [hydrated] = await hydrateMatches(supabase, [row], userId);
+    const { data: row } = await supabaseAdmin.from("matches").select("*").eq("id", data.matchId.toUpperCase()).single();
+    const [hydrated] = await hydrateMatches(supabaseAdmin, [row], userId);
     return hydrated;
   });
+
 
 export const cancelMatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
