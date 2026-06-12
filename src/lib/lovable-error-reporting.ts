@@ -33,4 +33,13 @@ export function reportLovableError(error: unknown, context: Record<string, unkno
       severity: "error",
     },
   );
+  // Also fire-and-forget to our own sink so admins can review.
+  import("./client-error-reporter").then(({ postClientError }) => {
+    const err = error instanceof Error ? error : undefined;
+    postClientError({
+      message: err?.message ?? String(error),
+      stack: err?.stack,
+      meta: { ...context, source: "react_error_boundary" },
+    });
+  }).catch(() => {});
 }
