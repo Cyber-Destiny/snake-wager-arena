@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { enforceRateLimit } from "./server-ops";
 
 const TokenInput = z.object({ matchId: z.string().min(1).max(64) });
 
@@ -9,6 +10,7 @@ export const getLiveKitToken = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => TokenInput.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await enforceRateLimit(supabase, userId, "livekit_token");
     const url = process.env.LIVEKIT_URL;
     const apiKey = process.env.LIVEKIT_API_KEY;
     const apiSecret = process.env.LIVEKIT_API_SECRET;
