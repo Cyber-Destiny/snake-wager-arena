@@ -185,6 +185,13 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
         </div>
       </div>
 
+      {voiceOn && (
+        <div className="px-5 pb-2">
+          <VoiceRoom matchId={matchId} onLeave={() => setVoiceOn(false)} />
+        </div>
+      )}
+
+
       <div
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
