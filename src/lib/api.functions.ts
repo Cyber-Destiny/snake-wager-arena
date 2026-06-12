@@ -711,7 +711,7 @@ export const adminSetSuspended = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.rpc("user_set_suspended", {
-      _admin: context.userId, _uid: data.userId, _suspend: data.suspend, _reason: data.reason ?? null,
+      _admin: context.userId, _uid: data.userId, _suspend: data.suspend, _reason: data.reason ?? "",
     });
     if (error) throw new Error(error.message);
     return { ok: true };
