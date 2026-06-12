@@ -881,15 +881,6 @@ export const adminOps = createServerFn({ method: "GET" })
       supabaseAdmin.from("cron_heartbeat").select("*"),
     ]);
 
-    // Wallet integrity: sum(balances) vs sum(completed tx amounts)
-    const [{ data: wSum }, { data: txSum }] = await Promise.all([
-      supabaseAdmin.rpc("noop_wallet_total" as any).then(
-        () => ({ data: null }) as any,
-        () => ({ data: null }) as any,
-      ),
-      Promise.resolve({ data: null }),
-    ]);
-    // Fallback: compute client-side via aggregated select.
     const { data: walletRows } = await supabaseAdmin.from("wallets").select("balance_kobo");
     const { data: txRows } = await supabaseAdmin
       .from("transactions")
@@ -909,7 +900,5 @@ export const adminOps = createServerFn({ method: "GET" })
         txTotalKobo: txTotal,
         deltaKobo: walletTotal - txTotal,
       },
-      _wSum: wSum,
-      _txSum: txSum,
     };
   });
