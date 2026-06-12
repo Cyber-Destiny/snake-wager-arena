@@ -265,8 +265,9 @@ export const submitMatchResult = createServerFn({ method: "POST" })
     if (!match) throw new Error("Match not found");
     if (match.host_id !== userId && match.opponent_id !== userId) throw new Error("Not a participant");
     if (match.status === "completed") {
-      const { data: row } = await supabase.from("matches").select("*").eq("id", match.id).single();
-      const [hydrated] = await hydrateMatches(supabase, [row], userId);
+      const { data: row } = await supabaseAdmin.from("matches").select("*").eq("id", match.id).single();
+      const [hydrated] = await hydrateMatches(supabaseAdmin, [row], userId);
+
       return hydrated;
     }
     const isHost = match.host_id === userId;
