@@ -849,3 +849,67 @@ export const adminMetrics = createServerFn({ method: "GET" })
       pendingWithdrawals: pendingW ?? 0,
     };
   });
+
+// ============ ADMIN: OPS DASHBOARD ============
+export const adminOps = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const stuckCutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const [
+      { data: errors },
+      { data: stuckRows },
+      { count: pendingW },
+      { count: failedW },
+      { data: heartbeat },
+    ] = await Promise.all([
+      supabaseAdmin
+        .from("error_log")
+        .select("id, created_at, source, route, message, user_id")
+        .order("created_at", { ascending: false })
+        .limit(50),
+      supabaseAdmin
+        .from("matches")
+        .select("id, status, created_at, host_id, opponent_id, stake_kobo")
+        .in("status", ["ready", "live"])
+        .lt("created_at", stuckCutoff)
+        .order("created_at", { ascending: true })
+        .limit(50),
+      supabaseAdmin.from("withdrawal_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabaseAdmin.from("withdrawal_requests").select("id", { count: "exact", head: true }).eq("status", "failed"),
+      supabaseAdmin.from("cron_heartbeat").select("*"),
+    ]);
+
+    // Wallet integrity: sum(balances) vs sum(completed tx amounts)
+    const [{ data: wSum }, { data: txSum }] = await Promise.all([
+      supabaseAdmin.rpc("noop_wallet_total" as any).then(
+        () => ({ data: null }) as any,
+        () => ({ data: null }) as any,
+      ),
+      Promise.resolve({ data: null }),
+    ]);
+    // Fallback: compute client-side via aggregated select.
+    const { data: walletRows } = await supabaseAdmin.from("wallets").select("balance_kobo");
+    const { data: txRows } = await supabaseAdmin
+      .from("transactions")
+      .select("amount_kobo")
+      .eq("status", "completed");
+    const walletTotal = (walletRows ?? []).reduce((s: number, r: any) => s + (r.balance_kobo ?? 0), 0);
+    const txTotal = (txRows ?? []).reduce((s: number, r: any) => s + (r.amount_kobo ?? 0), 0);
+
+    return {
+      errors: errors ?? [],
+      stuckMatches: stuckRows ?? [],
+      pendingWithdrawals: pendingW ?? 0,
+      failedWithdrawals: failedW ?? 0,
+      heartbeat: heartbeat ?? [],
+      walletIntegrity: {
+        walletTotalKobo: walletTotal,
+        txTotalKobo: txTotal,
+        deltaKobo: walletTotal - txTotal,
+      },
+      _wSum: wSum,
+      _txSum: txSum,
+    };
+  });
