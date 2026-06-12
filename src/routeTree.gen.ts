@@ -29,6 +29,7 @@ import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedResultIdRouteImport } from './routes/_authenticated/result.$id'
 import { Route as AuthenticatedPlayIdRouteImport } from './routes/_authenticated/play.$id'
 import { Route as AuthenticatedMatchIdRouteImport } from './routes/_authenticated/match.$id'
+import { Route as ApiPublicHooksPaystackWebhookRouteImport } from './routes/api/public/hooks/paystack-webhook'
 import { Route as ApiPublicHooksHealthRouteImport } from './routes/api/public/hooks/health'
 import { Route as ApiPublicHooksClientErrorRouteImport } from './routes/api/public/hooks/client-error'
 import { Route as ApiPublicHooksCancelStaleRouteImport } from './routes/api/public/hooks/cancel-stale'
@@ -134,6 +135,12 @@ const AuthenticatedMatchIdRoute = AuthenticatedMatchIdRouteImport.update({
   path: '/match/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicHooksPaystackWebhookRoute =
+  ApiPublicHooksPaystackWebhookRouteImport.update({
+    id: '/api/public/hooks/paystack-webhook',
+    path: '/api/public/hooks/paystack-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksHealthRoute = ApiPublicHooksHealthRouteImport.update({
   id: '/api/public/hooks/health',
   path: '/api/public/hooks/health',
@@ -175,6 +182,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
   '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
   '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
+  '/api/public/hooks/paystack-webhook': typeof ApiPublicHooksPaystackWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -199,6 +207,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
   '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
   '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
+  '/api/public/hooks/paystack-webhook': typeof ApiPublicHooksPaystackWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -225,6 +234,7 @@ export interface FileRoutesById {
   '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
   '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
   '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
+  '/api/public/hooks/paystack-webhook': typeof ApiPublicHooksPaystackWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -251,6 +261,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/cancel-stale'
     | '/api/public/hooks/client-error'
     | '/api/public/hooks/health'
+    | '/api/public/hooks/paystack-webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -275,6 +286,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/cancel-stale'
     | '/api/public/hooks/client-error'
     | '/api/public/hooks/health'
+    | '/api/public/hooks/paystack-webhook'
   id:
     | '__root__'
     | '/'
@@ -300,6 +312,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/cancel-stale'
     | '/api/public/hooks/client-error'
     | '/api/public/hooks/health'
+    | '/api/public/hooks/paystack-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -313,6 +326,7 @@ export interface RootRouteChildren {
   ApiPublicHooksCancelStaleRoute: typeof ApiPublicHooksCancelStaleRoute
   ApiPublicHooksClientErrorRoute: typeof ApiPublicHooksClientErrorRoute
   ApiPublicHooksHealthRoute: typeof ApiPublicHooksHealthRoute
+  ApiPublicHooksPaystackWebhookRoute: typeof ApiPublicHooksPaystackWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -457,6 +471,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMatchIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/hooks/paystack-webhook': {
+      id: '/api/public/hooks/paystack-webhook'
+      path: '/api/public/hooks/paystack-webhook'
+      fullPath: '/api/public/hooks/paystack-webhook'
+      preLoaderRoute: typeof ApiPublicHooksPaystackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/health': {
       id: '/api/public/hooks/health'
       path: '/api/public/hooks/health'
@@ -527,6 +548,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksCancelStaleRoute: ApiPublicHooksCancelStaleRoute,
   ApiPublicHooksClientErrorRoute: ApiPublicHooksClientErrorRoute,
   ApiPublicHooksHealthRoute: ApiPublicHooksHealthRoute,
+  ApiPublicHooksPaystackWebhookRoute: ApiPublicHooksPaystackWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
