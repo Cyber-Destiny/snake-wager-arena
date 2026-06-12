@@ -1,13 +1,25 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, Plus, X, Wallet as WalletIcon } from "lucide-react";
+import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
+import { useMemo, useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowDownToLine, ArrowUpFromLine, Plus, X, Wallet as WalletIcon, Shield, Landmark, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { MobileFrame, SectionLabel } from "@/components/shell";
 import { useStore } from "@/lib/store";
 import { ngn, ngnFull } from "@/lib/format";
+import {
+  paystackInitDeposit,
+  paystackVerifyDeposit,
+  paystackRequestWithdrawal,
+  getPaymentsStatus,
+} from "@/lib/paystack.functions";
 
 export const Route = createFileRoute("/_authenticated/wallet")({
   head: () => ({ meta: [{ title: "Wallet — Snake Duel" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    reference: typeof search.reference === "string" ? search.reference : undefined,
+    trxref: typeof search.trxref === "string" ? search.trxref : undefined,
+  }),
   component: WalletPage,
 });
 
@@ -15,11 +27,46 @@ type Sheet = "deposit" | "withdraw" | null;
 type Filter = "all" | "in" | "out";
 
 function WalletPage() {
-  const { state, deposit, withdraw, loading } = useStore();
+  const qc = useQueryClient();
+  const { state, loading } = useStore();
+  const search = useSearch({ from: "/_authenticated/wallet" });
   const [sheet, setSheet] = useState<Sheet>(null);
   const [amount, setAmount] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [submitting, setSubmitting] = useState(false);
+
+  const initFn = useServerFn(paystackInitDeposit);
+  const verifyFn = useServerFn(paystackVerifyDeposit);
+  const withdrawFn = useServerFn(paystackRequestWithdrawal);
+  const statusFn = useServerFn(getPaymentsStatus);
+
+  const statusQ = useQuery({ queryKey: ["paymentsStatus"], queryFn: () => statusFn() });
+  const banks = statusQ.data?.banks ?? [];
+  const kycVerified = statusQ.data?.kycStatus === "verified";
+  const defaultBank = banks.find((b: any) => b.is_default) ?? banks[0];
+
+  // Handle Paystack callback (?reference=...)
+  useEffect(() => {
+    const ref = search.reference ?? search.trxref;
+    if (!ref) return;
+    (async () => {
+      try {
+        const res = await verifyFn({ data: { reference: ref } });
+        if (res.ok && res.status === "success") {
+          toast.success("Deposit confirmed");
+        } else {
+          toast.error(`Payment ${res.status ?? "incomplete"}`);
+        }
+        qc.invalidateQueries({ queryKey: ["me"] });
+        qc.invalidateQueries({ queryKey: ["transactions"] });
+        // clear query param
+        window.history.replaceState({}, "", "/wallet");
+      } catch (e: any) {
+        toast.error(e?.message ?? "Verification failed");
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const filtered = useMemo(() => {
     if (filter === "all") return state.transactions;
@@ -35,12 +82,24 @@ function WalletPage() {
     setSubmitting(true);
     try {
       if (sheet === "deposit") {
-        await deposit(a, "Paystack card");
-        toast.success(`Deposited ₦${ngn(a)}`);
+        const res = await initFn({ data: { amount: a } });
+        // Redirect to Paystack hosted checkout
+        window.location.href = res.authorizationUrl;
+        return;
       }
       if (sheet === "withdraw") {
-        await withdraw(a, "GTBank ****1234");
-        toast.success(`Withdrawal of ₦${ngn(a)} queued`);
+        if (!kycVerified) {
+          toast.error("Complete identity verification first");
+          return;
+        }
+        if (!defaultBank) {
+          toast.error("Add a bank account first");
+          return;
+        }
+        await withdrawFn({ data: { amount: a, bankAccountId: defaultBank.id } });
+        toast.success(`Withdrawal of ₦${ngn(a)} initiated`);
+        qc.invalidateQueries({ queryKey: ["me"] });
+        qc.invalidateQueries({ queryKey: ["transactions"] });
       }
       setAmount("");
       setSheet(null);
@@ -80,6 +139,22 @@ function WalletPage() {
             </button>
           </div>
         </section>
+
+        <Link
+          to="/banking"
+          className="flex items-center justify-between rounded-2xl border border-border bg-muted/20 p-4"
+        >
+          <div className="flex items-center gap-3">
+            <Landmark className="size-5 text-primary" />
+            <div>
+              <p className="text-sm font-bold">Banking & KYC</p>
+              <p className="text-mono text-[10px] text-muted-foreground">
+                {kycVerified ? "Verified" : "Not verified"} · {banks.length} bank{banks.length === 1 ? "" : "s"} saved
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="size-5 text-muted-foreground" />
+        </Link>
 
         <section>
           <SectionLabel
@@ -148,6 +223,26 @@ function WalletPage() {
                 <X className="size-4" />
               </button>
             </div>
+
+            {sheet === "withdraw" && !kycVerified && (
+              <div className="mb-3 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/5 p-3 text-xs">
+                <Shield className="size-4 shrink-0 text-danger" />
+                <div>
+                  <p className="font-bold">Verify identity first</p>
+                  <Link to="/banking" className="text-primary underline">Open Banking & KYC →</Link>
+                </div>
+              </div>
+            )}
+            {sheet === "withdraw" && kycVerified && !defaultBank && (
+              <div className="mb-3 flex items-start gap-2 rounded-xl border border-border bg-muted/20 p-3 text-xs">
+                <Landmark className="size-4 shrink-0 text-primary" />
+                <div>
+                  <p className="font-bold">Add a bank account</p>
+                  <Link to="/banking" className="text-primary underline">Open Banking & KYC →</Link>
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/30 px-4">
               <span className="text-mono text-lg text-primary">₦</span>
               <input
@@ -174,14 +269,16 @@ function WalletPage() {
             <p className="mt-3 text-mono text-[10px] text-muted-foreground">
               {sheet === "deposit"
                 ? "Paystack • Card / Bank Transfer / USSD"
-                : "GTBank ****1234 • 1–3 business hours"}
+                : defaultBank
+                  ? `${defaultBank.bank_name} ****${defaultBank.account_number.slice(-4)} • 1–15 min`
+                  : "No bank account on file"}
             </p>
             <button
               onClick={submit}
-              disabled={submitting}
+              disabled={submitting || (sheet === "withdraw" && (!kycVerified || !defaultBank))}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-4 text-base font-bold uppercase text-primary-foreground disabled:opacity-60"
             >
-              <Plus className="size-4" /> {submitting ? "Processing…" : "Confirm"}
+              <Plus className="size-4" /> {submitting ? "Processing…" : sheet === "deposit" ? "Pay with Paystack" : "Confirm"}
             </button>
           </div>
         </div>

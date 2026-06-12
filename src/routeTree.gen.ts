@@ -24,11 +24,13 @@ import { Route as AuthenticatedLeaderboardRouteImport } from './routes/_authenti
 import { Route as AuthenticatedJoinRouteImport } from './routes/_authenticated/join'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedCreateRouteImport } from './routes/_authenticated/create'
+import { Route as AuthenticatedBankingRouteImport } from './routes/_authenticated/banking'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedResultIdRouteImport } from './routes/_authenticated/result.$id'
 import { Route as AuthenticatedPlayIdRouteImport } from './routes/_authenticated/play.$id'
 import { Route as AuthenticatedMatchIdRouteImport } from './routes/_authenticated/match.$id'
+import { Route as ApiPublicHooksPaystackWebhookRouteImport } from './routes/api/public/hooks/paystack-webhook'
 import { Route as ApiPublicHooksHealthRouteImport } from './routes/api/public/hooks/health'
 import { Route as ApiPublicHooksClientErrorRouteImport } from './routes/api/public/hooks/client-error'
 import { Route as ApiPublicHooksCancelStaleRouteImport } from './routes/api/public/hooks/cancel-stale'
@@ -109,6 +111,11 @@ const AuthenticatedCreateRoute = AuthenticatedCreateRouteImport.update({
   path: '/create',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBankingRoute = AuthenticatedBankingRouteImport.update({
+  id: '/banking',
+  path: '/banking',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -134,6 +141,12 @@ const AuthenticatedMatchIdRoute = AuthenticatedMatchIdRouteImport.update({
   path: '/match/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicHooksPaystackWebhookRoute =
+  ApiPublicHooksPaystackWebhookRouteImport.update({
+    id: '/api/public/hooks/paystack-webhook',
+    path: '/api/public/hooks/paystack-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksHealthRoute = ApiPublicHooksHealthRouteImport.update({
   id: '/api/public/hooks/health',
   path: '/api/public/hooks/health',
@@ -161,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/banking': typeof AuthenticatedBankingRoute
   '/create': typeof AuthenticatedCreateRoute
   '/home': typeof AuthenticatedHomeRoute
   '/join': typeof AuthenticatedJoinRoute
@@ -175,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
   '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
   '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
+  '/api/public/hooks/paystack-webhook': typeof ApiPublicHooksPaystackWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -185,6 +200,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/banking': typeof AuthenticatedBankingRoute
   '/create': typeof AuthenticatedCreateRoute
   '/home': typeof AuthenticatedHomeRoute
   '/join': typeof AuthenticatedJoinRoute
@@ -199,6 +215,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
   '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
   '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
+  '/api/public/hooks/paystack-webhook': typeof ApiPublicHooksPaystackWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -211,6 +228,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/banking': typeof AuthenticatedBankingRoute
   '/_authenticated/create': typeof AuthenticatedCreateRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/join': typeof AuthenticatedJoinRoute
@@ -225,6 +243,7 @@ export interface FileRoutesById {
   '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
   '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
   '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
+  '/api/public/hooks/paystack-webhook': typeof ApiPublicHooksPaystackWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -237,6 +256,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/account'
     | '/admin'
+    | '/banking'
     | '/create'
     | '/home'
     | '/join'
@@ -251,6 +271,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/cancel-stale'
     | '/api/public/hooks/client-error'
     | '/api/public/hooks/health'
+    | '/api/public/hooks/paystack-webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -261,6 +282,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/account'
     | '/admin'
+    | '/banking'
     | '/create'
     | '/home'
     | '/join'
@@ -275,6 +297,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/cancel-stale'
     | '/api/public/hooks/client-error'
     | '/api/public/hooks/health'
+    | '/api/public/hooks/paystack-webhook'
   id:
     | '__root__'
     | '/'
@@ -286,6 +309,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/_authenticated/account'
     | '/_authenticated/admin'
+    | '/_authenticated/banking'
     | '/_authenticated/create'
     | '/_authenticated/home'
     | '/_authenticated/join'
@@ -300,6 +324,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/cancel-stale'
     | '/api/public/hooks/client-error'
     | '/api/public/hooks/health'
+    | '/api/public/hooks/paystack-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -313,6 +338,7 @@ export interface RootRouteChildren {
   ApiPublicHooksCancelStaleRoute: typeof ApiPublicHooksCancelStaleRoute
   ApiPublicHooksClientErrorRoute: typeof ApiPublicHooksClientErrorRoute
   ApiPublicHooksHealthRoute: typeof ApiPublicHooksHealthRoute
+  ApiPublicHooksPaystackWebhookRoute: typeof ApiPublicHooksPaystackWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -422,6 +448,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCreateRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/banking': {
+      id: '/_authenticated/banking'
+      path: '/banking'
+      fullPath: '/banking'
+      preLoaderRoute: typeof AuthenticatedBankingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin': {
       id: '/_authenticated/admin'
       path: '/admin'
@@ -457,6 +490,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMatchIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/hooks/paystack-webhook': {
+      id: '/api/public/hooks/paystack-webhook'
+      path: '/api/public/hooks/paystack-webhook'
+      fullPath: '/api/public/hooks/paystack-webhook'
+      preLoaderRoute: typeof ApiPublicHooksPaystackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/health': {
       id: '/api/public/hooks/health'
       path: '/api/public/hooks/health'
@@ -484,6 +524,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedBankingRoute: typeof AuthenticatedBankingRoute
   AuthenticatedCreateRoute: typeof AuthenticatedCreateRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedJoinRoute: typeof AuthenticatedJoinRoute
@@ -500,6 +541,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedBankingRoute: AuthenticatedBankingRoute,
   AuthenticatedCreateRoute: AuthenticatedCreateRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedJoinRoute: AuthenticatedJoinRoute,
@@ -527,17 +569,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksCancelStaleRoute: ApiPublicHooksCancelStaleRoute,
   ApiPublicHooksClientErrorRoute: ApiPublicHooksClientErrorRoute,
   ApiPublicHooksHealthRoute: ApiPublicHooksHealthRoute,
+  ApiPublicHooksPaystackWebhookRoute: ApiPublicHooksPaystackWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
