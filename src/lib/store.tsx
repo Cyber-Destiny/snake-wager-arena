@@ -115,8 +115,9 @@ export function useStore() {
 
   // Realtime: invalidate matches/notifications when DB changes.
   useEffect(() => {
+    const topic = `app-realtime-${Math.random().toString(36).slice(2)}`;
     const ch = supabase
-      .channel("app-realtime")
+      .channel(topic)
       .on("postgres_changes", { event: "*", schema: "public", table: "matches" }, () => {
         qc.invalidateQueries({ queryKey: ["matches"] });
       })
@@ -132,6 +133,7 @@ export function useStore() {
       supabase.removeChannel(ch);
     };
   }, [qc]);
+
 
 
   const user: User = meQ.data
