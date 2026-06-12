@@ -8,7 +8,7 @@ export const Route = createFileRoute("/auth")({
   ssr: false,
   beforeLoad: async () => {
     const { data } = await supabase.auth.getUser();
-    if (data.user) throw redirect({ to: "/" });
+    if (data.user) throw redirect({ to: "/home" });
   },
   head: () => ({ meta: [{ title: "Sign in — Snake Duel" }] }),
   component: AuthPage,
@@ -28,7 +28,7 @@ function AuthPage() {
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      if (session) navigate({ to: "/" });
+      if (session) navigate({ to: "/home" });
     });
     return () => sub.subscription.unsubscribe();
   }, [navigate]);

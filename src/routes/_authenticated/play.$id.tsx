@@ -31,7 +31,7 @@ function PlayPage() {
       <div className="grid min-h-screen place-items-center bg-background p-6 text-center">
         <div>
           <p className="text-mono text-xs uppercase text-muted-foreground">Loading match…</p>
-          <Link to="/" className="mt-4 inline-block text-sm text-primary underline">
+          <Link to="/home" className="mt-4 inline-block text-sm text-primary underline">
             Back to lobby
           </Link>
         </div>
@@ -151,7 +151,7 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
   return (
     <div className="mx-auto flex min-h-screen max-w-[480px] flex-col bg-background">
       <div className="flex items-center justify-between border-b border-border bg-background/80 px-4 py-3 backdrop-blur-md">
-        <Link to="/" className="grid size-9 place-items-center rounded-full border border-border">
+        <Link to="/home" className="grid size-9 place-items-center rounded-full border border-border">
           <ArrowLeft className="size-4" />
         </Link>
         <div className="flex items-center gap-2">

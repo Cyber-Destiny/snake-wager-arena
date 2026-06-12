@@ -25,9 +25,11 @@ import { Route as AuthenticatedJoinRouteImport } from './routes/_authenticated/j
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedCreateRouteImport } from './routes/_authenticated/create'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedResultIdRouteImport } from './routes/_authenticated/result.$id'
 import { Route as AuthenticatedPlayIdRouteImport } from './routes/_authenticated/play.$id'
 import { Route as AuthenticatedMatchIdRouteImport } from './routes/_authenticated/match.$id'
+import { Route as ApiPublicHooksCancelStaleRouteImport } from './routes/api/public/hooks/cancel-stale'
 
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
@@ -110,6 +112,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedResultIdRoute = AuthenticatedResultIdRouteImport.update({
   id: '/result/$id',
   path: '/result/$id',
@@ -125,6 +132,12 @@ const AuthenticatedMatchIdRoute = AuthenticatedMatchIdRouteImport.update({
   path: '/match/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicHooksCancelStaleRoute =
+  ApiPublicHooksCancelStaleRouteImport.update({
+    id: '/api/public/hooks/cancel-stale',
+    path: '/api/public/hooks/cancel-stale',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -133,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/responsible-gaming': typeof ResponsibleGamingRoute
   '/terms': typeof TermsRoute
+  '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/create': typeof AuthenticatedCreateRoute
   '/home': typeof AuthenticatedHomeRoute
@@ -145,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/match/$id': typeof AuthenticatedMatchIdRoute
   '/play/$id': typeof AuthenticatedPlayIdRoute
   '/result/$id': typeof AuthenticatedResultIdRoute
+  '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -153,6 +168,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/responsible-gaming': typeof ResponsibleGamingRoute
   '/terms': typeof TermsRoute
+  '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/create': typeof AuthenticatedCreateRoute
   '/home': typeof AuthenticatedHomeRoute
@@ -165,6 +181,7 @@ export interface FileRoutesByTo {
   '/match/$id': typeof AuthenticatedMatchIdRoute
   '/play/$id': typeof AuthenticatedPlayIdRoute
   '/result/$id': typeof AuthenticatedResultIdRoute
+  '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -175,6 +192,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/responsible-gaming': typeof ResponsibleGamingRoute
   '/terms': typeof TermsRoute
+  '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/create': typeof AuthenticatedCreateRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
@@ -187,6 +205,7 @@ export interface FileRoutesById {
   '/_authenticated/match/$id': typeof AuthenticatedMatchIdRoute
   '/_authenticated/play/$id': typeof AuthenticatedPlayIdRoute
   '/_authenticated/result/$id': typeof AuthenticatedResultIdRoute
+  '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -197,6 +216,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/responsible-gaming'
     | '/terms'
+    | '/account'
     | '/admin'
     | '/create'
     | '/home'
@@ -209,6 +229,7 @@ export interface FileRouteTypes {
     | '/match/$id'
     | '/play/$id'
     | '/result/$id'
+    | '/api/public/hooks/cancel-stale'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -217,6 +238,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/responsible-gaming'
     | '/terms'
+    | '/account'
     | '/admin'
     | '/create'
     | '/home'
@@ -229,6 +251,7 @@ export interface FileRouteTypes {
     | '/match/$id'
     | '/play/$id'
     | '/result/$id'
+    | '/api/public/hooks/cancel-stale'
   id:
     | '__root__'
     | '/'
@@ -238,6 +261,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/responsible-gaming'
     | '/terms'
+    | '/_authenticated/account'
     | '/_authenticated/admin'
     | '/_authenticated/create'
     | '/_authenticated/home'
@@ -250,6 +274,7 @@ export interface FileRouteTypes {
     | '/_authenticated/match/$id'
     | '/_authenticated/play/$id'
     | '/_authenticated/result/$id'
+    | '/api/public/hooks/cancel-stale'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -260,6 +285,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ResponsibleGamingRoute: typeof ResponsibleGamingRoute
   TermsRoute: typeof TermsRoute
+  ApiPublicHooksCancelStaleRoute: typeof ApiPublicHooksCancelStaleRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -376,6 +402,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/account': {
+      id: '/_authenticated/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthenticatedAccountRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/result/$id': {
       id: '/_authenticated/result/$id'
       path: '/result/$id'
@@ -397,10 +430,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMatchIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/hooks/cancel-stale': {
+      id: '/api/public/hooks/cancel-stale'
+      path: '/api/public/hooks/cancel-stale'
+      fullPath: '/api/public/hooks/cancel-stale'
+      preLoaderRoute: typeof ApiPublicHooksCancelStaleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedCreateRoute: typeof AuthenticatedCreateRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
@@ -416,6 +457,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAccountRoute: AuthenticatedAccountRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedCreateRoute: AuthenticatedCreateRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
@@ -441,6 +483,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ResponsibleGamingRoute: ResponsibleGamingRoute,
   TermsRoute: TermsRoute,
+  ApiPublicHooksCancelStaleRoute: ApiPublicHooksCancelStaleRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

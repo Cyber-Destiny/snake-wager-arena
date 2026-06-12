@@ -43,7 +43,7 @@ function JoinPage() {
     <MobileFrame withNav={false}>
       <div className="space-y-6 px-5 py-4">
         <div className="flex items-center gap-3">
-          <Link to="/" className="grid size-10 place-items-center rounded-full border border-border">
+          <Link to="/home" className="grid size-10 place-items-center rounded-full border border-border">
             <ArrowLeft className="size-4" />
           </Link>
           <h1 className="text-display text-2xl font-black">Join Duel</h1>
