@@ -58,7 +58,7 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
   const rerender = useCallback(() => force((n) => n + 1), []);
 
   const [timeLeft, setTimeLeft] = useState(MATCH_SECONDS);
-  const [muted, setMuted] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(false);
 
   const game = gameRef.current;
   const meIsHost = match?.hostId === state.user.id;
@@ -160,10 +160,11 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
           <span className="text-mono text-xs uppercase">{matchId}</span>
         </div>
         <button
-          onClick={() => setMuted((m) => !m)}
-          className={`grid size-9 place-items-center rounded-full border ${muted ? "border-danger bg-danger/10 text-danger" : "border-primary bg-primary/10 text-primary"}`}
+          onClick={() => setVoiceOn((v) => !v)}
+          className={`grid size-9 place-items-center rounded-full border ${voiceOn ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
+          aria-label="Toggle voice chat"
         >
-          {muted ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+          <Mic className="size-4" />
         </button>
       </div>
 
