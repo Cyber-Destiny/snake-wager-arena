@@ -107,8 +107,6 @@ async function creditDepositByReference(
   return { ok: true, status: "success" };
 }
 
-import { logServerError as _ } from "./server-ops"; // tree-shake guard
-void _;
 
 // ===================== BANKS / BVN =====================
 const banksCache: { at: number; data: any[] } = { at: 0, data: [] };
