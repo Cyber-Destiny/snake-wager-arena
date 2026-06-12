@@ -11,6 +11,7 @@ import {
   adminListDisputes,
   adminResolveDispute,
   adminListMatches,
+  adminOps,
 } from "@/lib/api.functions";
 import { ngn } from "@/lib/format";
 
@@ -26,6 +27,7 @@ function AdminPage() {
   const listDisp = useServerFn(adminListDisputes);
   const listM = useServerFn(adminListMatches);
   const resolveFn = useServerFn(adminResolveDispute);
+  const opsFn = useServerFn(adminOps);
 
   const statusQ = useQuery({ queryKey: ["isAdmin"], queryFn: () => getStatus() });
   const isAdmin = !!statusQ.data?.isAdmin;
@@ -42,6 +44,12 @@ function AdminPage() {
     queryFn: () => listM(),
     enabled: isAdmin,
     refetchInterval: 8000,
+  });
+  const opsQ = useQuery({
+    queryKey: ["admin", "ops"],
+    queryFn: () => opsFn(),
+    enabled: isAdmin,
+    refetchInterval: 15000,
   });
 
   const resolveMut = useMutation({
