@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_config: {
+        Row: {
+          key: string
+          updated_at: string
+          value: Json
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          value: Json
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: Json
+        }
+        Relationships: []
+      }
       audit_log: {
         Row: {
           action: string
@@ -41,6 +59,45 @@ export type Database = {
           id?: string
           target_id?: string | null
           target_table?: string | null
+        }
+        Relationships: []
+      }
+      bank_accounts: {
+        Row: {
+          account_name: string
+          account_number: string
+          bank_code: string
+          bank_name: string
+          created_at: string
+          id: string
+          is_default: boolean
+          recipient_code: string | null
+          user_id: string
+          verified_at: string
+        }
+        Insert: {
+          account_name: string
+          account_number: string
+          bank_code: string
+          bank_name: string
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          recipient_code?: string | null
+          user_id: string
+          verified_at?: string
+        }
+        Update: {
+          account_name?: string
+          account_number?: string
+          bank_code?: string
+          bank_name?: string
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          recipient_code?: string | null
+          user_id?: string
+          verified_at?: string
         }
         Relationships: []
       }
@@ -166,6 +223,54 @@ export type Database = {
           purpose?: string
           result?: Json | null
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      kyc_verifications: {
+        Row: {
+          bvn_hash: string
+          bvn_last4: string | null
+          created_at: string
+          dob: string | null
+          first_name: string | null
+          id: string
+          last_name: string | null
+          meta: Json
+          provider: string
+          provider_ref: string | null
+          status: string
+          user_id: string
+          verified_at: string | null
+        }
+        Insert: {
+          bvn_hash: string
+          bvn_last4?: string | null
+          created_at?: string
+          dob?: string | null
+          first_name?: string | null
+          id?: string
+          last_name?: string | null
+          meta?: Json
+          provider?: string
+          provider_ref?: string | null
+          status?: string
+          user_id: string
+          verified_at?: string | null
+        }
+        Update: {
+          bvn_hash?: string
+          bvn_last4?: string | null
+          created_at?: string
+          dob?: string | null
+          first_name?: string | null
+          id?: string
+          last_name?: string | null
+          meta?: Json
+          provider?: string
+          provider_ref?: string | null
+          status?: string
+          user_id?: string
+          verified_at?: string | null
         }
         Relationships: []
       }
@@ -297,6 +402,45 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_intents: {
+        Row: {
+          amount_kobo: number
+          created_at: string
+          id: string
+          meta: Json
+          provider: string
+          provider_ref: string | null
+          status: Database["public"]["Enums"]["payment_intent_status"]
+          type: Database["public"]["Enums"]["payment_intent_type"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_kobo: number
+          created_at?: string
+          id?: string
+          meta?: Json
+          provider?: string
+          provider_ref?: string | null
+          status?: Database["public"]["Enums"]["payment_intent_status"]
+          type: Database["public"]["Enums"]["payment_intent_type"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_kobo?: number
+          created_at?: string
+          id?: string
+          meta?: Json
+          provider?: string
+          provider_ref?: string | null
+          status?: Database["public"]["Enums"]["payment_intent_status"]
+          type?: Database["public"]["Enums"]["payment_intent_type"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_seed: string
@@ -373,6 +517,7 @@ export type Database = {
           id: string
           match_id: string | null
           note: string | null
+          payment_intent_id: string | null
           status: Database["public"]["Enums"]["tx_status"]
           type: Database["public"]["Enums"]["tx_type"]
           user_id: string
@@ -383,6 +528,7 @@ export type Database = {
           id?: string
           match_id?: string | null
           note?: string | null
+          payment_intent_id?: string | null
           status?: Database["public"]["Enums"]["tx_status"]
           type: Database["public"]["Enums"]["tx_type"]
           user_id: string
@@ -393,11 +539,20 @@ export type Database = {
           id?: string
           match_id?: string | null
           note?: string | null
+          payment_intent_id?: string | null
           status?: Database["public"]["Enums"]["tx_status"]
           type?: Database["public"]["Enums"]["tx_type"]
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "transactions_payment_intent_id_fkey"
+            columns: ["payment_intent_id"]
+            isOneToOne: false
+            referencedRelation: "payment_intents"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_consents: {
         Row: {
@@ -501,12 +656,16 @@ export type Database = {
           account_number: string | null
           admin_note: string | null
           amount_kobo: number
+          bank_code: string | null
           bank_name: string | null
           created_at: string
           id: string
+          payment_intent_id: string | null
+          recipient_code: string | null
           reviewed_at: string | null
           reviewed_by: string | null
           status: string
+          transfer_code: string | null
           updated_at: string
           user_id: string
         }
@@ -515,12 +674,16 @@ export type Database = {
           account_number?: string | null
           admin_note?: string | null
           amount_kobo: number
+          bank_code?: string | null
           bank_name?: string | null
           created_at?: string
           id?: string
+          payment_intent_id?: string | null
+          recipient_code?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
+          transfer_code?: string | null
           updated_at?: string
           user_id: string
         }
@@ -529,16 +692,28 @@ export type Database = {
           account_number?: string | null
           admin_note?: string | null
           amount_kobo?: number
+          bank_code?: string | null
           bank_name?: string | null
           created_at?: string
           id?: string
+          payment_intent_id?: string | null
+          recipient_code?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
+          transfer_code?: string | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "withdrawal_requests_payment_intent_id_fkey"
+            columns: ["payment_intent_id"]
+            isOneToOne: false
+            referencedRelation: "payment_intents"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -606,6 +781,8 @@ export type Database = {
       dispute_status: "pending" | "upheld" | "rejected" | "refunded"
       match_status: "open" | "ready" | "live" | "completed" | "cancelled"
       match_visibility: "public" | "private"
+      payment_intent_status: "pending" | "success" | "failed" | "reversed"
+      payment_intent_type: "deposit" | "withdraw"
       tx_status: "pending" | "completed" | "failed"
       tx_type: "deposit" | "withdraw" | "stake" | "prize" | "fee" | "refund"
     }
@@ -739,6 +916,8 @@ export const Constants = {
       dispute_status: ["pending", "upheld", "rejected", "refunded"],
       match_status: ["open", "ready", "live", "completed", "cancelled"],
       match_visibility: ["public", "private"],
+      payment_intent_status: ["pending", "success", "failed", "reversed"],
+      payment_intent_type: ["deposit", "withdraw"],
       tx_status: ["pending", "completed", "failed"],
       tx_type: ["deposit", "withdraw", "stake", "prize", "fee", "refund"],
     },
