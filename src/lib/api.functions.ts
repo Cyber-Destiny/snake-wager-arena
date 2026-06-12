@@ -499,16 +499,18 @@ export const withdraw = createServerFn({ method: "POST" })
 // ============ LEADERBOARD ============
 export const getLeaderboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data: stats } = await context.supabase
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: stats } = await supabaseAdmin
       .from("user_stats")
       .select("user_id, wins, win_streak, total_winnings_kobo")
       .order("total_winnings_kobo", { ascending: false })
       .limit(50);
     const ids = (stats ?? []).map((s: any) => s.user_id);
-    const { data: profiles } = await context.supabase
+    const { data: profiles } = await supabaseAdmin
       .from("profiles").select("id, username, avatar_seed")
       .in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+
     const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
     return (stats ?? []).map((s: any) => {
       const p: any = byId.get(s.user_id);
