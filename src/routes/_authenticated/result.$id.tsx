@@ -56,7 +56,7 @@ function ResultPage() {
             <p className="mt-2 text-mono text-xs text-muted-foreground">
               Waiting on opponent to finish & server replay.
             </p>
-            <Link to="/" className="mt-6 inline-block text-sm text-primary underline">
+            <Link to="/home" className="mt-6 inline-block text-sm text-primary underline">
               Back to lobby
             </Link>
           </div>
@@ -155,7 +155,7 @@ function ResultPage() {
             <Repeat className="size-4" /> Rematch
           </Link>
           <Link
-            to="/"
+            to="/home"
             className="flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
           >
             <Home className="size-4" /> Lobby

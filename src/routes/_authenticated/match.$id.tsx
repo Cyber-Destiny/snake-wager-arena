@@ -27,7 +27,7 @@ function MatchReady() {
     if (!match) return;
     if (match.status === "ready" && countdown === null) setCountdown(3);
     if (match.status === "live") navigate({ to: "/play/$id", params: { id } });
-    if (match.status === "cancelled") navigate({ to: "/" });
+    if (match.status === "cancelled") navigate({ to: "/home" });
     if (match.status === "completed") navigate({ to: "/result/$id", params: { id } });
   }, [match, countdown, navigate, id]);
 
@@ -46,7 +46,7 @@ function MatchReady() {
       <MobileFrame withNav={false}>
         <div className="px-5 py-10 text-center">
           <p className="text-muted-foreground">Match not found.</p>
-          <Link to="/" className="mt-4 inline-block text-primary">Back to lobby</Link>
+          <Link to="/home" className="mt-4 inline-block text-primary">Back to lobby</Link>
         </div>
       </MobileFrame>
     );
@@ -74,7 +74,7 @@ function MatchReady() {
     const ok = await cancelMatch(match.id);
     if (ok) {
       toast.success("Match cancelled — stake refunded");
-      navigate({ to: "/" });
+      navigate({ to: "/home" });
     } else {
       toast.error("Could not cancel match");
       setCancelling(false);
@@ -90,7 +90,7 @@ function MatchReady() {
     <MobileFrame withNav={false}>
       <div className="space-y-6 px-5 py-4">
         <div className="flex items-center justify-between">
-          <Link to="/" className="grid size-10 place-items-center rounded-full border border-border">
+          <Link to="/home" className="grid size-10 place-items-center rounded-full border border-border">
             <ArrowLeft className="size-4" />
           </Link>
           <span className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">

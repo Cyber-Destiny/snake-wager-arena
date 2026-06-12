@@ -48,7 +48,7 @@ export function TopBar() {
 }
 
 const tabs = [
-  { to: "/", label: "Home", icon: Home },
+  { to: "/home", label: "Home", icon: Home },
   { to: "/wallet", label: "Wallet", icon: Wallet },
   { to: "/leaderboard", label: "Leader", icon: Trophy },
   { to: "/profile", label: "Profile", icon: User },
