@@ -101,7 +101,7 @@ export function useStore() {
   const joinMatchSrv = useServerFn(joinMatchFn);
   const submitResultSrv = useServerFn(submitMatchResultFn);
   const cancelMatchSrv = useServerFn(cancelMatchFn);
-  const depositSrv = useServerFn(depositFn);
+  const withdrawSrv = useServerFn(withdrawFn);
   const withdrawSrv = useServerFn(withdrawFn);
   const updateUsernameSrv = useServerFn(updateUsername);
   const markAllReadSrv = useServerFn(markAllNotificationsRead);
