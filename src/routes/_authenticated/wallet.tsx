@@ -11,6 +11,7 @@ import {
   paystackInitDeposit,
   paystackVerifyDeposit,
   paystackRequestWithdrawal,
+  reconcilePendingDeposits,
   getPaymentsStatus,
 } from "@/lib/paystack.functions";
 
@@ -38,12 +39,36 @@ function WalletPage() {
   const initFn = useServerFn(paystackInitDeposit);
   const verifyFn = useServerFn(paystackVerifyDeposit);
   const withdrawFn = useServerFn(paystackRequestWithdrawal);
+  const reconcileFn = useServerFn(reconcilePendingDeposits);
   const statusFn = useServerFn(getPaymentsStatus);
 
   const statusQ = useQuery({ queryKey: ["paymentsStatus"], queryFn: () => statusFn() });
   const banks = statusQ.data?.banks ?? [];
   const kycVerified = statusQ.data?.kycStatus === "verified";
   const defaultBank = banks.find((b: any) => b.is_default) ?? banks[0];
+
+  const [checking, setChecking] = useState(false);
+
+  const runReconcile = async (showToast = false) => {
+    try {
+      setChecking(true);
+      const res = await reconcileFn({ data: {} as any });
+      if (res.credited > 0) {
+        toast.success(`Deposit confirmed — wallet updated`);
+        qc.invalidateQueries({ queryKey: ["me"] });
+        qc.invalidateQueries({ queryKey: ["transactions"] });
+      } else if (showToast && res.checked === 0) {
+        toast.message("No pending deposits found");
+      } else if (showToast) {
+        toast.message("Still waiting on Paystack — try again in a moment");
+      }
+      return res;
+    } catch {
+      return { credited: 0, stillPending: 1, checked: 0 };
+    } finally {
+      setChecking(false);
+    }
+  };
 
   // Handle Paystack callback (?reference=...)
   useEffect(() => {
@@ -59,12 +84,33 @@ function WalletPage() {
         }
         qc.invalidateQueries({ queryKey: ["me"] });
         qc.invalidateQueries({ queryKey: ["transactions"] });
-        // clear query param
         window.history.replaceState({}, "", "/wallet");
       } catch (e: any) {
         toast.error(e?.message ?? "Verification failed");
       }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Auto-reconcile pending deposits: once on mount, then every 5s for ~2 min.
+  // Catches the case where Paystack's bank-transfer page never redirects back.
+  useEffect(() => {
+    let cancelled = false;
+    let attempts = 0;
+    const maxAttempts = 24; // 24 * 5s = 2 min
+    (async () => {
+      const first = await runReconcile(false);
+      if (cancelled || first.stillPending === 0) return;
+      const id = setInterval(async () => {
+        attempts++;
+        const r = await runReconcile(false);
+        if (cancelled || r.stillPending === 0 || attempts >= maxAttempts) {
+          clearInterval(id);
+        }
+      }, 5000);
+      return () => clearInterval(id);
+    })();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -138,6 +184,13 @@ function WalletPage() {
               <ArrowUpFromLine className="size-4" /> Withdraw
             </button>
           </div>
+          <button
+            onClick={() => runReconcile(true)}
+            disabled={checking}
+            className="mt-3 w-full rounded-lg border border-border bg-muted/20 py-2 text-mono text-[11px] uppercase tracking-wide text-muted-foreground disabled:opacity-60"
+          >
+            {checking ? "Checking Paystack…" : "I've paid — check for transfer"}
+          </button>
         </section>
 
         <Link
