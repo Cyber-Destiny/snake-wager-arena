@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getMe, updateDob, deleteMyAccount } from "@/lib/api.functions";
 
 export const Route = createFileRoute("/_authenticated/account")({
-  head: () => ({ meta: [{ title: "Account — Snake Duel" }] }),
+  head: () => ({ meta: [{ title: "Account — Esnaked" }] }),
   component: AccountPage,
 });
 

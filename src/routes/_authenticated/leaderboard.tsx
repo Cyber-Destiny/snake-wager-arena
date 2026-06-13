@@ -6,7 +6,7 @@ import { useStore } from "@/lib/store";
 import { ngn } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/leaderboard")({
-  head: () => ({ meta: [{ title: "Leaderboard — Snake Duel" }] }),
+  head: () => ({ meta: [{ title: "Leaderboard — Esnaked" }] }),
   component: LeaderboardPage,
 });
 

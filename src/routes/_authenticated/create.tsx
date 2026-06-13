@@ -11,7 +11,7 @@ const searchSchema = z.object({ stake: z.number().optional() });
 
 export const Route = createFileRoute("/_authenticated/create")({
   validateSearch: searchSchema,
-  head: () => ({ meta: [{ title: "Create Duel — Snake Duel" }] }),
+  head: () => ({ meta: [{ title: "Create Duel — Esnaked" }] }),
   component: CreatePage,
 });
 

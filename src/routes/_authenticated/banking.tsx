@@ -15,7 +15,7 @@ import {
 } from "@/lib/paystack.functions";
 
 export const Route = createFileRoute("/_authenticated/banking")({
-  head: () => ({ meta: [{ title: "Banking & KYC — Snake Duel" }] }),
+  head: () => ({ meta: [{ title: "Banking & KYC — Esnaked" }] }),
   component: BankingPage,
 });
 

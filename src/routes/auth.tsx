@@ -10,7 +10,7 @@ export const Route = createFileRoute("/auth")({
     const { data } = await supabase.auth.getUser();
     if (data.user) throw redirect({ to: "/home" });
   },
-  head: () => ({ meta: [{ title: "Sign in — Snake Duel" }] }),
+  head: () => ({ meta: [{ title: "Sign in — Esnaked" }] }),
   component: AuthPage,
 });
 
@@ -106,7 +106,7 @@ function AuthPage() {
   return (
     <div className="mx-auto flex min-h-screen max-w-[480px] flex-col bg-background px-5 py-10">
       <div className="mb-8 text-center">
-        <p className="text-display text-4xl font-black">🐍 Snake Duel</p>
+        <p className="text-display text-4xl font-black">🐍 Esnaked</p>
         <p className="mt-2 text-mono text-[10px] uppercase tracking-widest text-muted-foreground">
           {mode === "signup" ? "Create account" : mode === "forgot" ? "Reset password" : mode === "phone" ? "Phone sign-in" : "Sign in"}
         </p>

@@ -1,6 +1,6 @@
 {
-  "name": "Snake Duel",
-  "short_name": "SnakeDuel",
+  "name": "Esnaked",
+  "short_name": "Esnaked",
   "description": "Play Snake head-to-head for real cash.",
   "start_url": "/home",
   "scope": "/",

@@ -2,8 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/responsible-gaming")({
   head: () => ({ meta: [
-    { title: "Responsible Gaming — Snake Duel" },
-    { name: "description", content: "Play within your limits. Tools and helplines for responsible play on Snake Duel." },
+    { title: "Responsible Gaming — Esnaked" },
+    { name: "description", content: "Play within your limits. Tools and helplines for responsible play on Esnaked." },
   ] }),
   component: ResponsibleGaming,
 });
@@ -15,7 +15,7 @@ function ResponsibleGaming() {
       <h1 className="mt-4 text-display text-3xl font-black">Responsible Gaming</h1>
 
       <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-        Snake Duel is a skill-based platform — but it still involves real money. If staking starts to affect your finances, mood, sleep, or relationships, it's time to take a break.
+        Esnaked is a skill-based platform — but it still involves real money. If staking starts to affect your finances, mood, sleep, or relationships, it's time to take a break.
       </p>
 
       <Section title="Set your own limits">

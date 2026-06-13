@@ -57,7 +57,7 @@ function AuthenticatedShell() {
       <div className="mx-auto flex min-h-screen max-w-[480px] flex-col bg-background px-5 py-8">
         <h1 className="text-display text-3xl font-black">Before you play</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Snake Duel is for adults only. Please confirm a few things before continuing.
+          Esnaked is for adults only. Please confirm a few things before continuing.
         </p>
 
         <label className="mt-6 block">

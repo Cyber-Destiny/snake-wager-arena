@@ -300,7 +300,7 @@ export const paystackRequestWithdrawal = createServerFn({ method: "POST" })
         "/transfer",
         { method: "POST", body: {
           source: "balance", amount: amount_kobo, recipient: (bank as any).recipient_code,
-          reason: `Snake Duel payout`, reference,
+          reason: `Esnaked payout`, reference,
         } },
       );
       await supabaseAdmin.from("payment_intents").update({ provider_ref: reference, meta: { transfer_code: transfer.data.transfer_code, transfer_status: transfer.data.status } as any }).eq("id", intent!.id);

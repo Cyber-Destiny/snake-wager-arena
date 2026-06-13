@@ -74,11 +74,11 @@ function ResultPage() {
   const share = async () => {
     if (typeof navigator === "undefined") return;
     const text = won
-      ? `I just won ₦${ngn(breakdown?.net ?? 0)} on Snake Duel (${myScore}–${oppScore})`
-      : `Snake Duel: ${myScore}–${oppScore}. Rematch?`;
+      ? `I just won ₦${ngn(breakdown?.net ?? 0)} on Esnaked (${myScore}–${oppScore})`
+      : `Esnaked: ${myScore}–${oppScore}. Rematch?`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Snake Duel", text, url: window.location.href });
+        await navigator.share({ title: "Esnaked", text, url: window.location.href });
       } catch { /* cancelled */ }
     } else {
       await navigator.clipboard?.writeText(`${text} ${window.location.href}`);
