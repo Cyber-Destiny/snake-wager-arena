@@ -455,23 +455,9 @@ export const listTransactions = createServerFn({ method: "GET" })
     }));
   });
 
-// DEV/DEMO deposit — not for production. Real-money deposits must go through a payment provider webhook.
-export const deposit = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { amount: number; note?: string }) =>
-    z.object({ amount: z.number().int().min(50).max(10_000_000), note: z.string().max(100).optional() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await enforceRateLimit(context.supabase, context.userId, "wallet_deposit");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const kobo = toKobo(data.amount);
-    await supabaseAdmin.rpc("wallet_credit_locked", { _uid: context.userId, _amount: kobo });
-    await supabaseAdmin.from("transactions").insert({
-      user_id: context.userId, type: "deposit", amount_kobo: kobo, status: "completed",
-      note: data.note ?? "Test deposit (no payment provider configured)",
-    });
-    return { ok: true };
-  });
+// (DEV/DEMO `deposit` server function removed — all real-money deposits flow through Paystack webhooks.)
+
+
 
 // Withdrawals now go to a queue for manual review. Funds are reserved (debited) only on admin approval.
 export const requestWithdrawal = createServerFn({ method: "POST" })
