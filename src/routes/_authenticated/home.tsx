@@ -36,6 +36,25 @@ function Lobby() {
   return (
     <MobileFrame>
       <div className="space-y-8 px-5 py-6">
+        {/* Practice mode entry */}
+        <Link
+          to="/practice"
+          className="flex items-center justify-between rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 transition hover:bg-primary/10"
+        >
+          <div className="flex items-center gap-3">
+            <div className="grid size-9 place-items-center rounded-xl bg-primary/15 text-primary">
+              <Zap className="size-4" />
+            </div>
+            <div>
+              <p className="text-sm font-bold">Practice (Free)</p>
+              <p className="text-mono text-[10px] uppercase text-muted-foreground">
+                Warm up vs a bot • No stakes
+              </p>
+            </div>
+          </div>
+          <span className="text-mono text-xs text-primary">PLAY →</span>
+        </Link>
+
         {/* Featured Duel */}
         {featured && (
           <section className="animate-slide-up">
