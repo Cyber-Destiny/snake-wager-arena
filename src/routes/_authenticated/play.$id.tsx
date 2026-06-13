@@ -227,8 +227,22 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
           </p>
         </div>
         <div className="text-right">
-          <p className="text-mono text-[10px] uppercase text-muted-foreground">Opponent</p>
-          <p className="text-display text-2xl font-black text-danger">{oppDisplay}</p>
+          <div className="flex items-center justify-end gap-1.5">
+            <p className="text-mono text-[10px] uppercase text-muted-foreground">Opponent</p>
+            {oppFresh && !oppSubmitted && oppVerifiedScore == null && (
+              <span className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-danger">
+                <span className="size-1.5 animate-pulse rounded-full bg-danger" />
+                Live
+              </span>
+            )}
+          </div>
+          <p
+            className={`text-display text-2xl font-black text-danger transition-opacity ${
+              oppVerifiedScore == null && !oppFresh && oppLive ? "opacity-50" : "opacity-100"
+            }`}
+          >
+            {oppDisplay}
+          </p>
         </div>
       </div>
 
