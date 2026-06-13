@@ -321,7 +321,7 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
       </div>
 
       <p className="mt-4 px-5 pb-8 text-center text-mono text-[10px] text-muted-foreground">
-        Swipe or use arrow keys • Stake ₦{ngn(stake)} • Server-verified
+        Swipe or use arrow keys • Stake ₦{ngn(stake)} • Live scores indicative — final result server-verified
       </p>
     </div>
   );
