@@ -130,6 +130,45 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
     return () => clearInterval(t);
   }, [timeLeft]);
 
+  // Realtime broadcast channel for opponent's live score (display-only;
+  // payouts use server-side replay verification).
+  useEffect(() => {
+    const channel = supabase.channel(`match:${matchId}`, {
+      config: { broadcast: { self: false } },
+    });
+    channel.on("broadcast", { event: "score" }, ({ payload }) => {
+      if (typeof payload?.score === "number") {
+        setOppLive({ score: payload.score, at: Date.now() });
+      }
+    });
+    channel.subscribe();
+    channelRef.current = channel;
+    return () => {
+      supabase.removeChannel(channel);
+      channelRef.current = null;
+    };
+  }, [matchId]);
+
+  // Broadcast our score ~2x/sec while alive
+  useEffect(() => {
+    const i = setInterval(() => {
+      const ch = channelRef.current;
+      if (!ch) return;
+      ch.send({
+        type: "broadcast",
+        event: "score",
+        payload: { score: game.state.score, alive: game.state.alive },
+      });
+    }, 500);
+    return () => clearInterval(i);
+  }, [game]);
+
+  // Tick a "now" so the LIVE freshness indicator re-evaluates
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 750);
+    return () => clearInterval(t);
+  }, []);
+
   // Submit when over
   useEffect(() => {
     if (submittedRef.current) return;
