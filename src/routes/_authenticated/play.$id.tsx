@@ -4,6 +4,8 @@ import { Mic, ArrowLeft } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ngn } from "@/lib/format";
 import { VoiceRoom } from "@/components/voice-room";
+import { supabase } from "@/integrations/supabase/client";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import {
   GRID,
   TICK_MS,
@@ -59,6 +61,9 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
 
   const [timeLeft, setTimeLeft] = useState(MATCH_SECONDS);
   const [voiceOn, setVoiceOn] = useState(false);
+  const [oppLive, setOppLive] = useState<{ score: number; at: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const channelRef = useRef<RealtimeChannel | null>(null);
 
   const game = gameRef.current;
   const meIsHost = match?.hostId === state.user.id;
@@ -125,6 +130,45 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
     return () => clearInterval(t);
   }, [timeLeft]);
 
+  // Realtime broadcast channel for opponent's live score (display-only;
+  // payouts use server-side replay verification).
+  useEffect(() => {
+    const channel = supabase.channel(`match:${matchId}`, {
+      config: { broadcast: { self: false } },
+    });
+    channel.on("broadcast", { event: "score" }, ({ payload }) => {
+      if (typeof payload?.score === "number") {
+        setOppLive({ score: payload.score, at: Date.now() });
+      }
+    });
+    channel.subscribe();
+    channelRef.current = channel;
+    return () => {
+      supabase.removeChannel(channel);
+      channelRef.current = null;
+    };
+  }, [matchId]);
+
+  // Broadcast our score ~2x/sec while alive
+  useEffect(() => {
+    const i = setInterval(() => {
+      const ch = channelRef.current;
+      if (!ch) return;
+      ch.send({
+        type: "broadcast",
+        event: "score",
+        payload: { score: game.state.score, alive: game.state.alive },
+      });
+    }, 500);
+    return () => clearInterval(i);
+  }, [game]);
+
+  // Tick a "now" so the LIVE freshness indicator re-evaluates
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 750);
+    return () => clearInterval(t);
+  }, []);
+
   // Submit when over
   useEffect(() => {
     if (submittedRef.current) return;
@@ -147,7 +191,10 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
   const mm = String(Math.floor(timeLeft / 60)).padStart(2, "0");
   const ss = String(timeLeft % 60).padStart(2, "0");
   const myLive = myVerifiedScore ?? game.state.score;
-  const oppDisplay = oppVerifiedScore ?? (oppSubmitted ? "—" : "...");
+  const oppFresh = !!oppLive && now - oppLive.at < 2000;
+  const oppDisplay =
+    oppVerifiedScore ??
+    (oppSubmitted ? "—" : oppLive ? oppLive.score : 0);
 
   return (
     <div className="mx-auto flex min-h-screen max-w-[480px] flex-col bg-background">
@@ -180,8 +227,22 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
           </p>
         </div>
         <div className="text-right">
-          <p className="text-mono text-[10px] uppercase text-muted-foreground">Opponent</p>
-          <p className="text-display text-2xl font-black text-danger">{oppDisplay}</p>
+          <div className="flex items-center justify-end gap-1.5">
+            <p className="text-mono text-[10px] uppercase text-muted-foreground">Opponent</p>
+            {oppFresh && !oppSubmitted && oppVerifiedScore == null && (
+              <span className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-danger">
+                <span className="size-1.5 animate-pulse rounded-full bg-danger" />
+                Live
+              </span>
+            )}
+          </div>
+          <p
+            className={`text-display text-2xl font-black text-danger transition-opacity ${
+              oppVerifiedScore == null && !oppFresh && oppLive ? "opacity-50" : "opacity-100"
+            }`}
+          >
+            {oppDisplay}
+          </p>
         </div>
       </div>
 
@@ -260,7 +321,7 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
       </div>
 
       <p className="mt-4 px-5 pb-8 text-center text-mono text-[10px] text-muted-foreground">
-        Swipe or use arrow keys • Stake ₦{ngn(stake)} • Server-verified
+        Swipe or use arrow keys • Stake ₦{ngn(stake)} • Live scores indicative — final result server-verified
       </p>
     </div>
   );
