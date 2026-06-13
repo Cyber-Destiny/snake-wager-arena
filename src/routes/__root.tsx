@@ -89,6 +89,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "Snake Duel — PvP Skill Wagering" },
       { name: "twitter:description", content: "Play Snake head-to-head for real cash. Voice chat, instant payouts, anti-cheat protected." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/5baea40f-c152-4c80-9482-23fddf47d237/id-preview-a1f730e8--708290cc-eb07-4b22-aad3-46b41151f0c8.lovable.app-1781309204343.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/5baea40f-c152-4c80-9482-23fddf47d237/id-preview-a1f730e8--708290cc-eb07-4b22-aad3-46b41151f0c8.lovable.app-1781309204343.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
