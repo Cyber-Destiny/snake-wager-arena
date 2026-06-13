@@ -244,25 +244,51 @@ export const verifyBvn = createServerFn({ method: "POST" })
     const bvnHash = sha256Hex(data.bvn);
     const bvnLast4 = data.bvn.slice(-4);
 
+    const norm = (s: string) =>
+      (s ?? "")
+        .toString()
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[^a-z0-9 ]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    const nameMatches = (provided: string, returned: string) => {
+      const a = norm(provided);
+      const b = norm(returned);
+      if (!a || !b) return false;
+      if (a === b) return true;
+      const aParts = a.split(" ");
+      const bParts = b.split(" ");
+      if (aParts.some((p) => bParts.includes(p))) return true;
+      if (b.startsWith(a) || a.startsWith(b)) return true;
+      return false;
+    };
+
     try {
       const res = await paystack<{ data: any; message: string }>("/bvn/match", {
         method: "POST",
-        body: { bvn: data.bvn, account_number: undefined, bank_code: undefined, first_name: data.firstName, last_name: data.lastName },
+        body: { bvn: data.bvn, first_name: data.firstName, last_name: data.lastName },
       });
-      const matched = (res.data?.is_blacklisted === false) && (res.data?.first_name?.toLowerCase?.() === data.firstName.toLowerCase() || res.data?.last_name?.toLowerCase?.() === data.lastName.toLowerCase());
+      const pd = res.data ?? {};
+      const firstOk = nameMatches(data.firstName, pd.first_name ?? "");
+      const lastOk = nameMatches(data.lastName, pd.last_name ?? "");
+      // Lenient: succeed if either first or last name matches; fail only if blacklisted is explicitly true.
+      const matched = (firstOk || lastOk) && pd.is_blacklisted !== true;
       await supabaseAdmin.from("kyc_verifications").insert({
         user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
         first_name: data.firstName, last_name: data.lastName, dob: data.dob,
         status: matched ? "verified" : "failed",
-        meta: { provider_message: res.message } as any,
+        meta: { provider_message: res.message, provider_data: pd, firstOk, lastOk } as any,
         verified_at: matched ? new Date().toISOString() : null,
       } as any);
       if (matched) {
         await supabaseAdmin.from("profiles").update({ kyc_status: "verified", full_name: `${data.firstName} ${data.lastName}` } as any).eq("id", context.userId);
+        return { verified: true };
       }
-      return { verified: matched };
+      const got = [pd.first_name, pd.last_name].filter(Boolean).join(" ").trim();
+      const hint = got ? ` Records show: ${got}.` : "";
+      throw new Error(`Names don't match the BVN on file.${hint} Use the exact names registered with your bank.`);
     } catch (e: any) {
-      // Paystack KYC requires merchant activation; surface a clear message.
       await supabaseAdmin.from("kyc_verifications").insert({
         user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
         first_name: data.firstName, last_name: data.lastName, dob: data.dob,
