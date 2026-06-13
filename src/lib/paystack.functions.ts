@@ -59,6 +59,38 @@ export const paystackVerifyDeposit = createServerFn({ method: "POST" })
     return creditDepositByReference(supabaseAdmin, paystack, data.reference, "verify");
   });
 
+// Reconcile any of the user's recent pending deposit intents against Paystack.
+// Safe to call repeatedly (idempotent per-reference).
+export const reconcilePendingDeposits = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context;
+    const { paystack } = await import("./paystack.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { data: intents } = await supabaseAdmin
+      .from("payment_intents")
+      .select("id, provider_ref, amount_kobo, status")
+      .eq("user_id", userId)
+      .eq("type", "deposit")
+      .eq("status", "pending")
+      .not("provider_ref", "is", null)
+      .gte("created_at", since)
+      .limit(10);
+    let credited = 0;
+    let stillPending = 0;
+    for (const it of intents ?? []) {
+      try {
+        const res = await creditDepositByReference(supabaseAdmin, paystack, (it as any).provider_ref, "verify");
+        if (res.ok && res.status === "success" && !res.alreadyProcessed) credited++;
+        else if (res.status !== "success") stillPending++;
+      } catch {
+        stillPending++;
+      }
+    }
+    return { credited, stillPending, checked: (intents ?? []).length };
+  });
+
 // Shared deposit-credit routine (used by webhook + manual verify). Idempotent.
 async function creditDepositByReference(
   supabaseAdmin: any,
