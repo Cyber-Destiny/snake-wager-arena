@@ -122,8 +122,8 @@ export const recordConsent = createServerFn({ method: "POST" })
   });
 
 // ============ MATCHES ============
-const mapMatch = (m: any, hostProfile?: any, oppProfile?: any, viewerId?: string) => {
-  const isParticipant = viewerId && (m.host_id === viewerId || m.opponent_id === viewerId);
+const mapMatch = (m: any, hostProfile?: any, oppProfile?: any, viewerId?: string, serverSeed?: string) => {
+  const isParticipant = !!viewerId && (m.host_id === viewerId || m.opponent_id === viewerId);
   return {
     id: m.id,
     hostId: m.host_id,
@@ -139,7 +139,7 @@ const mapMatch = (m: any, hostProfile?: any, oppProfile?: any, viewerId?: string
     opponentScore: m.opponent_score ?? undefined,
     winnerId: m.winner_id ?? undefined,
     createdAt: new Date(m.created_at).getTime(),
-    serverSeed: isParticipant ? (m.server_seed as string) : undefined,
+    serverSeed: isParticipant ? serverSeed : undefined,
     hostSubmitted: m.host_score != null,
     opponentSubmitted: m.opponent_score != null,
   };
@@ -147,18 +147,38 @@ const mapMatch = (m: any, hostProfile?: any, oppProfile?: any, viewerId?: string
 
 async function hydrateMatches(supabase: any, matches: any[], viewerId?: string) {
   const ids = new Set<string>();
+  const participantMatchIds: string[] = [];
   for (const m of matches) {
     if (m.host_id) ids.add(m.host_id);
     if (m.opponent_id) ids.add(m.opponent_id);
+    if (viewerId && (m.host_id === viewerId || m.opponent_id === viewerId)) {
+      participantMatchIds.push(m.id);
+    }
   }
-  if (ids.size === 0) return matches.map((m) => mapMatch(m, undefined, undefined, viewerId));
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("id, username, avatar_seed")
-    .in("id", Array.from(ids));
-  const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+  let profilesById = new Map<string, any>();
+  if (ids.size > 0) {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, username, avatar_seed")
+      .in("id", Array.from(ids));
+    profilesById = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+  }
+  const seedsById = new Map<string, string>();
+  if (participantMatchIds.length > 0) {
+    const { data: secrets } = await supabase
+      .from("match_secrets")
+      .select("match_id, server_seed")
+      .in("match_id", participantMatchIds);
+    for (const s of (secrets ?? []) as any[]) seedsById.set(s.match_id, s.server_seed);
+  }
   return matches.map((m) =>
-    mapMatch(m, byId.get(m.host_id), m.opponent_id ? byId.get(m.opponent_id) : undefined, viewerId),
+    mapMatch(
+      m,
+      profilesById.get(m.host_id),
+      m.opponent_id ? profilesById.get(m.opponent_id) : undefined,
+      viewerId,
+      seedsById.get(m.id),
+    ),
   );
 }
 
@@ -286,23 +306,28 @@ export const submitMatchResult = createServerFn({ method: "POST" })
       }
     }
 
-    // Server-authoritative replay
-    const seed = seedFromString(match.server_seed as string);
+    // Fetch seed from match_secrets (server-only).
+    const { data: secret } = await supabaseAdmin
+      .from("match_secrets")
+      .select("server_seed")
+      .eq("match_id", match.id)
+      .single();
+    if (!secret) throw new Error("Match secret missing");
+    const seed = seedFromString((secret as any).server_seed as string);
     const verified = replay(seed, data.inputs as Input[]);
 
     const startedAt = match.started_at ?? new Date().toISOString();
     const nowIso = new Date().toISOString();
-    const patch = isHost
-      ? {
-          host_score: verified.score, host_inputs: data.inputs as any,
-          status: "live" as const, started_at: startedAt, host_submitted_at: nowIso,
-        }
-      : {
-          opponent_score: verified.score, opponent_inputs: data.inputs as any,
-          status: "live" as const, started_at: startedAt, opponent_submitted_at: nowIso,
-        };
-    const { error: updErr } = await supabaseAdmin.from("matches").update(patch).eq("id", match.id);
+    const matchPatch = isHost
+      ? { host_score: verified.score, status: "live" as const, started_at: startedAt, host_submitted_at: nowIso }
+      : { opponent_score: verified.score, status: "live" as const, started_at: startedAt, opponent_submitted_at: nowIso };
+    const { error: updErr } = await supabaseAdmin.from("matches").update(matchPatch).eq("id", match.id);
     if (updErr) throw new Error(updErr.message);
+    const secretPatch = isHost
+      ? { host_inputs: data.inputs as any, updated_at: nowIso }
+      : { opponent_inputs: data.inputs as any, updated_at: nowIso };
+    const { error: secErr } = await supabaseAdmin.from("match_secrets").update(secretPatch).eq("match_id", match.id);
+    if (secErr) throw new Error(secErr.message);
 
     await supabaseAdmin.from("match_events").insert({
       match_id: match.id, actor_id: userId, event: "submitted",
@@ -319,12 +344,17 @@ export const submitMatchResult = createServerFn({ method: "POST" })
       // match a fresh deterministic replay of the stored input log.
       const { data: m2 } = await supabaseAdmin
         .from("matches")
-        .select("host_id, opponent_id, host_score, opponent_score, host_inputs, opponent_inputs, server_seed")
+        .select("host_id, opponent_id, host_score, opponent_score")
         .eq("id", match.id)
         .single();
-      const s2 = seedFromString((m2 as any).server_seed);
-      const hostInputs = ((m2 as any).host_inputs ?? []) as Input[];
-      const oppInputs = ((m2 as any).opponent_inputs ?? []) as Input[];
+      const { data: sec2 } = await supabaseAdmin
+        .from("match_secrets")
+        .select("server_seed, host_inputs, opponent_inputs")
+        .eq("match_id", match.id)
+        .single();
+      const s2 = seedFromString((sec2 as any).server_seed);
+      const hostInputs = ((sec2 as any).host_inputs ?? []) as Input[];
+      const oppInputs = ((sec2 as any).opponent_inputs ?? []) as Input[];
 
       // Input shape guard before replay (defense in depth)
       if (!validateInputShape(hostInputs) || !validateInputShape(oppInputs)) {
@@ -394,11 +424,16 @@ export const getMatchReplay = createServerFn({ method: "GET" })
     if (!isAdmin && m.host_id !== context.userId && m.opponent_id !== context.userId) {
       throw new Error("Not allowed");
     }
+    const { data: sec } = await supabaseAdmin
+      .from("match_secrets")
+      .select("server_seed, host_inputs, opponent_inputs")
+      .eq("match_id", data.matchId)
+      .maybeSingle();
     return {
       id: m.id,
-      seed: m.server_seed as string,
-      hostInputs: (m.host_inputs ?? []) as Input[],
-      opponentInputs: (m.opponent_inputs ?? []) as Input[],
+      seed: ((sec as any)?.server_seed ?? "") as string,
+      hostInputs: (((sec as any)?.host_inputs) ?? []) as Input[],
+      opponentInputs: (((sec as any)?.opponent_inputs) ?? []) as Input[],
       hostScore: m.host_score, opponentScore: m.opponent_score,
       winnerId: m.winner_id, hostId: m.host_id, opponentId: m.opponent_id,
     };
@@ -420,23 +455,9 @@ export const listTransactions = createServerFn({ method: "GET" })
     }));
   });
 
-// DEV/DEMO deposit — not for production. Real-money deposits must go through a payment provider webhook.
-export const deposit = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { amount: number; note?: string }) =>
-    z.object({ amount: z.number().int().min(50).max(10_000_000), note: z.string().max(100).optional() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await enforceRateLimit(context.supabase, context.userId, "wallet_deposit");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const kobo = toKobo(data.amount);
-    await supabaseAdmin.rpc("wallet_credit_locked", { _uid: context.userId, _amount: kobo });
-    await supabaseAdmin.from("transactions").insert({
-      user_id: context.userId, type: "deposit", amount_kobo: kobo, status: "completed",
-      note: data.note ?? "Test deposit (no payment provider configured)",
-    });
-    return { ok: true };
-  });
+// (DEV/DEMO `deposit` server function removed — all real-money deposits flow through Paystack webhooks.)
+
+
 
 // Withdrawals now go to a queue for manual review. Funds are reserved (debited) only on admin approval.
 export const requestWithdrawal = createServerFn({ method: "POST" })

@@ -11,7 +11,6 @@ import {
   cancelMatch as cancelMatchFn,
   submitMatchResult as submitMatchResultFn,
   listTransactions,
-  deposit as depositFn,
   withdraw as withdrawFn,
   getLeaderboard,
   listNotifications,
@@ -102,7 +101,6 @@ export function useStore() {
   const joinMatchSrv = useServerFn(joinMatchFn);
   const submitResultSrv = useServerFn(submitMatchResultFn);
   const cancelMatchSrv = useServerFn(cancelMatchFn);
-  const depositSrv = useServerFn(depositFn);
   const withdrawSrv = useServerFn(withdrawFn);
   const updateUsernameSrv = useServerFn(updateUsername);
   const markAllReadSrv = useServerFn(markAllNotificationsRead);
@@ -171,10 +169,6 @@ export function useStore() {
   return {
     state,
     loading: meQ.isLoading,
-    deposit: async (amount: number, note?: string) => {
-      await depositSrv({ data: { amount, note } });
-      invalidateAll();
-    },
     withdraw: async (amount: number, note?: string) => {
       await withdrawSrv({ data: { amount, note } });
       invalidateAll();

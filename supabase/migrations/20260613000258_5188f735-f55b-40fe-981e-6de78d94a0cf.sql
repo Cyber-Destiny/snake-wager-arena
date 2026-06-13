@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS "deny_user_roles_write_authenticated" ON public.user_roles;
