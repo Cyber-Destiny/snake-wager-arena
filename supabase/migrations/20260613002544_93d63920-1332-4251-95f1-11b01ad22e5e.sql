@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.profiles_block_protected_updates() FROM PUBLIC, anon, authenticated;
