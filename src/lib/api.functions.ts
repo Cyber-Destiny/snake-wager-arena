@@ -306,23 +306,28 @@ export const submitMatchResult = createServerFn({ method: "POST" })
       }
     }
 
-    // Server-authoritative replay
-    const seed = seedFromString(match.server_seed as string);
+    // Fetch seed from match_secrets (server-only).
+    const { data: secret } = await supabaseAdmin
+      .from("match_secrets")
+      .select("server_seed")
+      .eq("match_id", match.id)
+      .single();
+    if (!secret) throw new Error("Match secret missing");
+    const seed = seedFromString((secret as any).server_seed as string);
     const verified = replay(seed, data.inputs as Input[]);
 
     const startedAt = match.started_at ?? new Date().toISOString();
     const nowIso = new Date().toISOString();
-    const patch = isHost
-      ? {
-          host_score: verified.score, host_inputs: data.inputs as any,
-          status: "live" as const, started_at: startedAt, host_submitted_at: nowIso,
-        }
-      : {
-          opponent_score: verified.score, opponent_inputs: data.inputs as any,
-          status: "live" as const, started_at: startedAt, opponent_submitted_at: nowIso,
-        };
-    const { error: updErr } = await supabaseAdmin.from("matches").update(patch).eq("id", match.id);
+    const matchPatch = isHost
+      ? { host_score: verified.score, status: "live" as const, started_at: startedAt, host_submitted_at: nowIso }
+      : { opponent_score: verified.score, status: "live" as const, started_at: startedAt, opponent_submitted_at: nowIso };
+    const { error: updErr } = await supabaseAdmin.from("matches").update(matchPatch).eq("id", match.id);
     if (updErr) throw new Error(updErr.message);
+    const secretPatch = isHost
+      ? { host_inputs: data.inputs as any, updated_at: nowIso }
+      : { opponent_inputs: data.inputs as any, updated_at: nowIso };
+    const { error: secErr } = await supabaseAdmin.from("match_secrets").update(secretPatch).eq("match_id", match.id);
+    if (secErr) throw new Error(secErr.message);
 
     await supabaseAdmin.from("match_events").insert({
       match_id: match.id, actor_id: userId, event: "submitted",
