@@ -8,7 +8,7 @@ import { useStore } from "@/lib/store";
 import { ngn, prizePool } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/match/$id")({
-  head: ({ params }) => ({ meta: [{ title: `Match ${params.id} — Snake Duel` }] }),
+  head: ({ params }) => ({ meta: [{ title: `Match ${params.id} — Esnaked` }] }),
   component: MatchReady,
 });
 
@@ -64,7 +64,7 @@ function MatchReady() {
   const share = async () => {
     if (typeof navigator === "undefined" || !navigator.share) return copy();
     try {
-      await navigator.share({ title: `Snake Duel ${match.id}`, text: `Join my ₦${ngn(match.stake)} duel`, url: inviteLink });
+      await navigator.share({ title: `Esnaked ${match.id}`, text: `Join my ₦${ngn(match.stake)} duel`, url: inviteLink });
     } catch {
       /* user cancelled */
     }

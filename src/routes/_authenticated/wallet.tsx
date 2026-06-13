@@ -15,7 +15,7 @@ import {
 } from "@/lib/paystack.functions";
 
 export const Route = createFileRoute("/_authenticated/wallet")({
-  head: () => ({ meta: [{ title: "Wallet — Snake Duel" }] }),
+  head: () => ({ meta: [{ title: "Wallet — Esnaked" }] }),
   validateSearch: (search: Record<string, unknown>) => ({
     reference: typeof search.reference === "string" ? search.reference : undefined,
     trxref: typeof search.trxref === "string" ? search.trxref : undefined,

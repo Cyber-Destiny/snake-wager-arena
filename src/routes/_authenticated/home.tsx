@@ -9,7 +9,7 @@ import { ngn, prizePool } from "@/lib/format";
 export const Route = createFileRoute("/_authenticated/home")({
   head: () => ({
     meta: [
-      { title: "Snake Duel — Lobby" },
+      { title: "Esnaked — Lobby" },
       { name: "description", content: "Find a duel, set your stake, and play Snake for real cash." },
     ],
   }),

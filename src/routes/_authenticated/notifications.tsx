@@ -4,7 +4,7 @@ import { MobileFrame } from "@/components/shell";
 import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/_authenticated/notifications")({
-  head: () => ({ meta: [{ title: "Notifications — Snake Duel" }] }),
+  head: () => ({ meta: [{ title: "Notifications — Esnaked" }] }),
   component: NotificationsPage,
 });
 

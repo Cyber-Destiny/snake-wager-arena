@@ -12,7 +12,7 @@ import {
 export const Route = createFileRoute("/_authenticated/practice")({
   head: () => ({
     meta: [
-      { title: "Practice — Snake Duel" },
+      { title: "Practice — Esnaked" },
       {
         name: "description",
         content:

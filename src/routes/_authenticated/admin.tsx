@@ -18,7 +18,7 @@ import { adminListIntents, adminPaystackRefund } from "@/lib/paystack.functions"
 import { ngn } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/admin")({
-  head: () => ({ meta: [{ title: "Admin — Snake Duel" }] }),
+  head: () => ({ meta: [{ title: "Admin — Esnaked" }] }),
   component: AdminPage,
 });
 

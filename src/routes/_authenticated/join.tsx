@@ -11,7 +11,7 @@ const searchSchema = z.object({ code: z.string().optional() });
 
 export const Route = createFileRoute("/_authenticated/join")({
   validateSearch: searchSchema,
-  head: () => ({ meta: [{ title: "Join Duel — Snake Duel" }] }),
+  head: () => ({ meta: [{ title: "Join Duel — Esnaked" }] }),
   component: JoinPage,
 });
 

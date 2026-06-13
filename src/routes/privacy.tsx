@@ -3,8 +3,8 @@ import { PRIVACY_VERSION } from "@/lib/api.functions";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({ meta: [
-    { title: "Privacy Policy — Snake Duel" },
-    { name: "description", content: "How Snake Duel collects, uses, and stores your data." },
+    { title: "Privacy Policy — Esnaked" },
+    { name: "description", content: "How Esnaked collects, uses, and stores your data." },
   ] }),
   component: PrivacyPage,
 });
@@ -32,7 +32,7 @@ function PrivacyPage() {
         You can change your email, request a copy of your data, or delete your account from the Account screen. Some data may persist in the ledger after deletion for compliance reasons.
       </Section>
       <Section title="Contact">
-        privacy@snakeduel.example — replace with your real DPO contact before launch.
+        support@esnaked.com — replace with your real DPO contact before launch.
       </Section>
     </article>
   );

@@ -3,8 +3,8 @@ import { TOS_VERSION } from "@/lib/api.functions";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({ meta: [
-    { title: "Terms of Service — Snake Duel" },
-    { name: "description", content: "Snake Duel terms of service for players in Nigeria." },
+    { title: "Terms of Service — Esnaked" },
+    { name: "description", content: "Esnaked terms of service for players in Nigeria." },
   ] }),
   component: TermsPage,
 });
@@ -17,7 +17,7 @@ function TermsPage() {
       <p className="mt-2 text-xs text-muted-foreground">Version {TOS_VERSION}</p>
 
       <Section title="1. Who can play">
-        Snake Duel is a skill-based wagering platform open to individuals aged <strong>18 and older</strong> who are physically present in a jurisdiction where skill-based stakes are legal. By using the platform you confirm both of these.
+        Esnaked is a skill-based wagering platform open to individuals aged <strong>18 and older</strong> who are physically present in a jurisdiction where skill-based stakes are legal. By using the platform you confirm both of these.
       </Section>
       <Section title="2. What we do">
         We host head-to-head Snake matches where two players each commit a stake. The verified higher score wins the pool less a 10% platform fee. Draws refund both stakes in full. Outcomes are determined by player skill against a deterministic, server-verified engine — not by chance.
@@ -44,7 +44,7 @@ function TermsPage() {
         We may update these terms; continued use after a published change constitutes acceptance.
       </Section>
       <Section title="10. Contact">
-        support@snakeduel.example — replace with your real support email before launch.
+        support@esnaked.com — replace with your real support email before launch.
       </Section>
     </article>
   );

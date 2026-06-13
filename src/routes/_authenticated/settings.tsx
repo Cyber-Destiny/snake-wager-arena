@@ -9,7 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getMyAdminStatus } from "@/lib/api.functions";
 
 export const Route = createFileRoute("/_authenticated/settings")({
-  head: () => ({ meta: [{ title: "Settings — Snake Duel" }] }),
+  head: () => ({ meta: [{ title: "Settings — Esnaked" }] }),
   component: SettingsPage,
 });
 

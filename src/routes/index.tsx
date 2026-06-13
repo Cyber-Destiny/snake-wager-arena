@@ -10,9 +10,9 @@ export const Route = createFileRoute("/")({
   },
   head: () => ({
     meta: [
-      { title: "Snake Duel — Play Snake for real cash, head-to-head" },
+      { title: "Esnaked — Play Snake for real cash, head-to-head" },
       { name: "description", content: "Stake. Duel. Win. Server-authoritative replay, atomic wallet, transparent fees. 18+ only — play responsibly." },
-      { property: "og:title", content: "Snake Duel — Play Snake for real cash" },
+      { property: "og:title", content: "Esnaked — Play Snake for real cash" },
       { property: "og:description", content: "PvP Snake with verified scoring. Sign up, pick a stake, win the pool." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -25,7 +25,7 @@ function Landing() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5">
-        <div className="text-display text-2xl font-black">🐍 Snake Duel</div>
+        <div className="text-display text-2xl font-black">🐍 Esnaked</div>
         <nav className="flex items-center gap-3 text-sm">
           <Link to="/auth" className="text-muted-foreground hover:text-foreground">Sign in</Link>
           <Link to="/auth" className="rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground">Get started</Link>
@@ -82,7 +82,7 @@ function Landing() {
           <Link to="/privacy" className="underline">Privacy Policy</Link>
           <Link to="/responsible-gaming" className="underline">Responsible Gaming</Link>
         </div>
-        <p className="mt-3">© Snake Duel. 18+ only. Play responsibly. Skill-based wagering, not a game of chance.</p>
+        <p className="mt-3">© Esnaked. 18+ only. Play responsibly. Skill-based wagering, not a game of chance.</p>
       </footer>
     </div>
   );
