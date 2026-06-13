@@ -309,20 +309,52 @@ export type Database = {
           },
         ]
       }
+      match_secrets: {
+        Row: {
+          created_at: string
+          host_inputs: Json | null
+          match_id: string
+          opponent_inputs: Json | null
+          server_seed: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          host_inputs?: Json | null
+          match_id: string
+          opponent_inputs?: Json | null
+          server_seed: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          host_inputs?: Json | null
+          match_id?: string
+          opponent_inputs?: Json | null
+          server_seed?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_secrets_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: true
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       matches: {
         Row: {
           completed_at: string | null
           created_at: string
           host_id: string
-          host_inputs: Json | null
           host_score: number | null
           host_submitted_at: string | null
           id: string
           opponent_id: string | null
-          opponent_inputs: Json | null
           opponent_score: number | null
           opponent_submitted_at: string | null
-          server_seed: string
           stake_kobo: number
           started_at: string | null
           status: Database["public"]["Enums"]["match_status"]
@@ -333,15 +365,12 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           host_id: string
-          host_inputs?: Json | null
           host_score?: number | null
           host_submitted_at?: string | null
           id: string
           opponent_id?: string | null
-          opponent_inputs?: Json | null
           opponent_score?: number | null
           opponent_submitted_at?: string | null
-          server_seed: string
           stake_kobo: number
           started_at?: string | null
           status?: Database["public"]["Enums"]["match_status"]
@@ -352,15 +381,12 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           host_id?: string
-          host_inputs?: Json | null
           host_score?: number | null
           host_submitted_at?: string | null
           id?: string
           opponent_id?: string | null
-          opponent_inputs?: Json | null
           opponent_score?: number | null
           opponent_submitted_at?: string | null
-          server_seed?: string
           stake_kobo?: number
           started_at?: string | null
           status?: Database["public"]["Enums"]["match_status"]
