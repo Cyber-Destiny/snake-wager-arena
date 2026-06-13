@@ -424,11 +424,16 @@ export const getMatchReplay = createServerFn({ method: "GET" })
     if (!isAdmin && m.host_id !== context.userId && m.opponent_id !== context.userId) {
       throw new Error("Not allowed");
     }
+    const { data: sec } = await supabaseAdmin
+      .from("match_secrets")
+      .select("server_seed, host_inputs, opponent_inputs")
+      .eq("match_id", data.matchId)
+      .maybeSingle();
     return {
       id: m.id,
-      seed: m.server_seed as string,
-      hostInputs: (m.host_inputs ?? []) as Input[],
-      opponentInputs: (m.opponent_inputs ?? []) as Input[],
+      seed: ((sec as any)?.server_seed ?? "") as string,
+      hostInputs: (((sec as any)?.host_inputs) ?? []) as Input[],
+      opponentInputs: (((sec as any)?.opponent_inputs) ?? []) as Input[],
       hostScore: m.host_score, opponentScore: m.opponent_score,
       winnerId: m.winner_id, hostId: m.host_id, opponentId: m.opponent_id,
     };
