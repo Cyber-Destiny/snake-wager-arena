@@ -4,6 +4,8 @@ import { Mic, ArrowLeft } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ngn } from "@/lib/format";
 import { VoiceRoom } from "@/components/voice-room";
+import { supabase } from "@/integrations/supabase/client";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import {
   GRID,
   TICK_MS,
