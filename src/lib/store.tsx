@@ -169,10 +169,6 @@ export function useStore() {
   return {
     state,
     loading: meQ.isLoading,
-    deposit: async (amount: number, note?: string) => {
-      await depositSrv({ data: { amount, note } });
-      invalidateAll();
-    },
     withdraw: async (amount: number, note?: string) => {
       await withdrawSrv({ data: { amount, note } });
       invalidateAll();
