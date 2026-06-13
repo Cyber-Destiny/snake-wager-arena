@@ -75,7 +75,8 @@ export const updateDob = createServerFn({ method: "POST" })
     const ageMs = Date.now() - birth.getTime();
     const age = ageMs / (365.25 * 24 * 60 * 60 * 1000);
     if (!Number.isFinite(age) || age < 18 || age > 120) throw new Error("You must be at least 18");
-    const { error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
       .from("profiles")
       .update({ dob: data.dob } as any)
       .eq("id", context.userId);
