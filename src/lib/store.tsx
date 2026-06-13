@@ -11,7 +11,6 @@ import {
   cancelMatch as cancelMatchFn,
   submitMatchResult as submitMatchResultFn,
   listTransactions,
-  deposit as depositFn,
   withdraw as withdrawFn,
   getLeaderboard,
   listNotifications,
