@@ -61,6 +61,9 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
 
   const [timeLeft, setTimeLeft] = useState(MATCH_SECONDS);
   const [voiceOn, setVoiceOn] = useState(false);
+  const [oppLive, setOppLive] = useState<{ score: number; at: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const channelRef = useRef<RealtimeChannel | null>(null);
 
   const game = gameRef.current;
   const meIsHost = match?.hostId === state.user.id;
