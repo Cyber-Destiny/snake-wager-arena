@@ -122,8 +122,8 @@ export const recordConsent = createServerFn({ method: "POST" })
   });
 
 // ============ MATCHES ============
-const mapMatch = (m: any, hostProfile?: any, oppProfile?: any, viewerId?: string) => {
-  const isParticipant = viewerId && (m.host_id === viewerId || m.opponent_id === viewerId);
+const mapMatch = (m: any, hostProfile?: any, oppProfile?: any, viewerId?: string, serverSeed?: string) => {
+  const isParticipant = !!viewerId && (m.host_id === viewerId || m.opponent_id === viewerId);
   return {
     id: m.id,
     hostId: m.host_id,
@@ -139,7 +139,7 @@ const mapMatch = (m: any, hostProfile?: any, oppProfile?: any, viewerId?: string
     opponentScore: m.opponent_score ?? undefined,
     winnerId: m.winner_id ?? undefined,
     createdAt: new Date(m.created_at).getTime(),
-    serverSeed: isParticipant ? (m.server_seed as string) : undefined,
+    serverSeed: isParticipant ? serverSeed : undefined,
     hostSubmitted: m.host_score != null,
     opponentSubmitted: m.opponent_score != null,
   };
@@ -147,18 +147,38 @@ const mapMatch = (m: any, hostProfile?: any, oppProfile?: any, viewerId?: string
 
 async function hydrateMatches(supabase: any, matches: any[], viewerId?: string) {
   const ids = new Set<string>();
+  const participantMatchIds: string[] = [];
   for (const m of matches) {
     if (m.host_id) ids.add(m.host_id);
     if (m.opponent_id) ids.add(m.opponent_id);
+    if (viewerId && (m.host_id === viewerId || m.opponent_id === viewerId)) {
+      participantMatchIds.push(m.id);
+    }
   }
-  if (ids.size === 0) return matches.map((m) => mapMatch(m, undefined, undefined, viewerId));
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("id, username, avatar_seed")
-    .in("id", Array.from(ids));
-  const byId = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+  let profilesById = new Map<string, any>();
+  if (ids.size > 0) {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, username, avatar_seed")
+      .in("id", Array.from(ids));
+    profilesById = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+  }
+  const seedsById = new Map<string, string>();
+  if (participantMatchIds.length > 0) {
+    const { data: secrets } = await supabase
+      .from("match_secrets")
+      .select("match_id, server_seed")
+      .in("match_id", participantMatchIds);
+    for (const s of (secrets ?? []) as any[]) seedsById.set(s.match_id, s.server_seed);
+  }
   return matches.map((m) =>
-    mapMatch(m, byId.get(m.host_id), m.opponent_id ? byId.get(m.opponent_id) : undefined, viewerId),
+    mapMatch(
+      m,
+      profilesById.get(m.host_id),
+      m.opponent_id ? profilesById.get(m.opponent_id) : undefined,
+      viewerId,
+      seedsById.get(m.id),
+    ),
   );
 }
 
