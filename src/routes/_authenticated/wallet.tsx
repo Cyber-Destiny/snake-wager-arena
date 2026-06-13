@@ -184,6 +184,13 @@ function WalletPage() {
               <ArrowUpFromLine className="size-4" /> Withdraw
             </button>
           </div>
+          <button
+            onClick={() => runReconcile(true)}
+            disabled={checking}
+            className="mt-3 w-full rounded-lg border border-border bg-muted/20 py-2 text-mono text-[11px] uppercase tracking-wide text-muted-foreground disabled:opacity-60"
+          >
+            {checking ? "Checking Paystack…" : "I've paid — check for transfer"}
+          </button>
         </section>
 
         <Link
