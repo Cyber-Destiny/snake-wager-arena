@@ -191,7 +191,10 @@ function PlayInner({ matchId, seedStr, stake }: { matchId: string; seedStr: stri
   const mm = String(Math.floor(timeLeft / 60)).padStart(2, "0");
   const ss = String(timeLeft % 60).padStart(2, "0");
   const myLive = myVerifiedScore ?? game.state.score;
-  const oppDisplay = oppVerifiedScore ?? (oppSubmitted ? "—" : "...");
+  const oppFresh = !!oppLive && now - oppLive.at < 2000;
+  const oppDisplay =
+    oppVerifiedScore ??
+    (oppSubmitted ? "—" : oppLive ? oppLive.score : 0);
 
   return (
     <div className="mx-auto flex min-h-screen max-w-[480px] flex-col bg-background">
