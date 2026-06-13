@@ -8,7 +8,6 @@ import {
   seedFromString,
   type Dir,
 } from "@/lib/snake-engine";
-import { pickBotDir } from "@/lib/practice-bot";
 
 export const Route = createFileRoute("/_authenticated/practice")({
   head: () => ({
@@ -17,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/practice")({
       {
         name: "description",
         content:
-          "Free practice mode against a bot. No stakes, no wallet changes — just play.",
+          "Free solo practice mode. No stakes, no wallet changes — just play.",
       },
     ],
   }),
@@ -30,14 +29,11 @@ function PracticePage() {
   const [seedStr, setSeedStr] = useState(() => `practice-${Date.now()}`);
   const seed = useMemo(() => seedFromString(seedStr), [seedStr]);
 
-  // Two independent engine instances on the same logical grid.
   const playerRef = useRef(createGame(seed));
-  const botRef = useRef(createGame(seed ^ 0x9e3779b1));
   const [, force] = useState(0);
   const rerender = useCallback(() => force((n) => n + 1), []);
 
   const [playerScore, setPlayerScore] = useState(0);
-  const [botScore, setBotScore] = useState(0);
 
   const [showTutorial, setShowTutorial] = useState(false);
   useEffect(() => {
@@ -55,7 +51,6 @@ function PracticePage() {
     playerRef.current.setDir(d);
   }, []);
 
-  // Keyboard
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowUp" || e.key === "w") queueDir("U");
@@ -67,7 +62,6 @@ function PracticePage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [queueDir]);
 
-  // Swipe
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const onTouchStart = (e: React.TouchEvent) => {
     const t = e.touches[0];
@@ -84,10 +78,6 @@ function PracticePage() {
     touchStart.current = null;
   };
 
-  // Bot respawn timer (only the bot dies and respawns; player death ends round)
-  const botRespawnAt = useRef<number | null>(null);
-
-  // Tick loop — keeps running until player dies. Pauses while tutorial open.
   useEffect(() => {
     if (showTutorial) return;
     const player = playerRef.current;
@@ -95,49 +85,8 @@ function PracticePage() {
 
     const id = setInterval(() => {
       const p = playerRef.current;
-      const b = botRef.current;
-
-      // Bot AI: pick a direction before stepping.
-      if (b.state.alive) {
-        const dir = pickBotDir({
-          currentDir: b.state.dir,
-          botSnake: b.state.snake,
-          playerSnake: p.state.snake,
-          food: b.state.food,
-        });
-        b.setDir(dir);
-      }
-
-      // Step both engines independently.
       p.step();
-      if (b.state.alive) b.step();
-
-      // Cross-snake collisions (layered on top of the engine).
-      if (p.state.alive) {
-        const head = p.state.snake[0];
-        if (b.state.snake.some((s) => s.x === head.x && s.y === head.y)) {
-          p.state.alive = false;
-        }
-      }
-      if (b.state.alive) {
-        const head = b.state.snake[0];
-        if (p.state.snake.some((s) => s.x === head.x && s.y === head.y)) {
-          b.state.alive = false;
-        }
-      }
-
       setPlayerScore(p.state.score);
-      setBotScore((prev) => Math.max(prev, b.state.score));
-
-      // Bot died — schedule respawn 2s later, keep round going.
-      if (!b.state.alive && botRespawnAt.current === null) {
-        botRespawnAt.current = Date.now() + 2000;
-      }
-      if (botRespawnAt.current !== null && Date.now() >= botRespawnAt.current) {
-        botRef.current = createGame(seedFromString(`bot-${Date.now()}`));
-        botRespawnAt.current = null;
-      }
-
       rerender();
     }, TICK_MS);
     return () => clearInterval(id);
@@ -146,17 +95,12 @@ function PracticePage() {
   const playAgain = () => {
     const next = `practice-${Date.now()}`;
     setSeedStr(next);
-    const s = seedFromString(next);
-    playerRef.current = createGame(s);
-    botRef.current = createGame(s ^ 0x9e3779b1);
-    botRespawnAt.current = null;
+    playerRef.current = createGame(seedFromString(next));
     setPlayerScore(0);
-    setBotScore(0);
     rerender();
   };
 
   const player = playerRef.current.state;
-  const bot = botRef.current.state;
 
   return (
     <div className="mx-auto flex min-h-screen max-w-[480px] flex-col bg-background">
@@ -178,18 +122,14 @@ function PracticePage() {
         </button>
       </div>
 
-      <div className="grid grid-cols-3 items-center gap-2 px-5 py-4">
+      <div className="grid grid-cols-2 items-center gap-2 px-5 py-4">
         <div>
-          <p className="text-mono text-[10px] uppercase text-muted-foreground">You</p>
+          <p className="text-mono text-[10px] uppercase text-muted-foreground">Score</p>
           <p className="text-display text-2xl font-black text-primary">{playerScore}</p>
         </div>
-        <div className="text-center">
+        <div className="text-right">
           <p className="text-mono text-[10px] uppercase text-muted-foreground">Mode</p>
           <p className="text-mono text-sm font-bold">Endless</p>
-        </div>
-        <div className="text-right">
-          <p className="text-mono text-[10px] uppercase text-muted-foreground">Bot</p>
-          <p className="text-display text-2xl font-black text-danger">{botScore}</p>
         </div>
       </div>
 
@@ -206,7 +146,6 @@ function PracticePage() {
           }}
         />
 
-        {/* Player snake */}
         {player.snake.map((s, i) => (
           <div
             key={`p${i}`}
@@ -224,24 +163,6 @@ function PracticePage() {
           />
         ))}
 
-        {/* Bot snake */}
-        {bot.alive &&
-          bot.snake.map((s, i) => (
-            <div
-              key={`b${i}`}
-              className="absolute rounded-[2px]"
-              style={{
-                left: `${(s.x / GRID) * 100}%`,
-                top: `${(s.y / GRID) * 100}%`,
-                width: `${100 / GRID}%`,
-                height: `${100 / GRID}%`,
-                background: i === 0 ? "#f87171" : "rgba(248,113,113,0.75)",
-                boxShadow: i === 0 ? "0 0 10px #f87171" : undefined,
-              }}
-            />
-          ))}
-
-        {/* Player food */}
         <div
           className="absolute animate-pulse rounded-full"
           style={{
@@ -253,26 +174,13 @@ function PracticePage() {
             boxShadow: "0 0 14px #facc15",
           }}
         />
-        {/* Bot food (subtler) */}
-        {bot.alive && (bot.food.x !== player.food.x || bot.food.y !== player.food.y) && (
-          <div
-            className="absolute rounded-full"
-            style={{
-              left: `${(bot.food.x / GRID) * 100}%`,
-              top: `${(bot.food.y / GRID) * 100}%`,
-              width: `${100 / GRID}%`,
-              height: `${100 / GRID}%`,
-              background: "rgba(250,204,21,0.45)",
-            }}
-          />
-        )}
 
         {!player.alive && (
           <div className="absolute inset-0 grid place-items-center bg-background/85 backdrop-blur-sm">
             <div className="space-y-4 px-6 text-center">
               <p className="text-display text-3xl font-black text-danger">GAME OVER</p>
               <p className="text-mono text-xs text-muted-foreground">
-                You: {playerScore} • Bot: {botScore}
+                Score: {playerScore}
               </p>
               <div className="flex flex-col gap-2">
                 <button
@@ -346,11 +254,11 @@ function TutorialOverlay({ onDismiss }: { onDismiss: () => void }) {
           </li>
           <li>
             <span className="font-bold text-foreground">Scoring.</span> +10 for every piece of
-            food. You lose if you hit a wall, your own tail, or the bot.
+            food. You lose if you hit a wall or your own tail.
           </li>
           <li>
-            <span className="font-bold text-foreground">Goal.</span> Stay alive and outscore the
-            red bot snake.
+            <span className="font-bold text-foreground">Goal.</span> Survive as long as you can
+            and beat your last score.
           </li>
           <li>
             <span className="font-bold text-foreground">Free.</span> Practice never affects your
