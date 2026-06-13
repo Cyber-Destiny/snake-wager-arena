@@ -344,12 +344,17 @@ export const submitMatchResult = createServerFn({ method: "POST" })
       // match a fresh deterministic replay of the stored input log.
       const { data: m2 } = await supabaseAdmin
         .from("matches")
-        .select("host_id, opponent_id, host_score, opponent_score, host_inputs, opponent_inputs, server_seed")
+        .select("host_id, opponent_id, host_score, opponent_score")
         .eq("id", match.id)
         .single();
-      const s2 = seedFromString((m2 as any).server_seed);
-      const hostInputs = ((m2 as any).host_inputs ?? []) as Input[];
-      const oppInputs = ((m2 as any).opponent_inputs ?? []) as Input[];
+      const { data: sec2 } = await supabaseAdmin
+        .from("match_secrets")
+        .select("server_seed, host_inputs, opponent_inputs")
+        .eq("match_id", match.id)
+        .single();
+      const s2 = seedFromString((sec2 as any).server_seed);
+      const hostInputs = ((sec2 as any).host_inputs ?? []) as Input[];
+      const oppInputs = ((sec2 as any).opponent_inputs ?? []) as Input[];
 
       // Input shape guard before replay (defense in depth)
       if (!validateInputShape(hostInputs) || !validateInputShape(oppInputs)) {
