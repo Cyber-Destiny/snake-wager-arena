@@ -80,6 +80,26 @@ function SettingsPage() {
               <span className="text-mono text-[10px] uppercase text-muted-foreground">Open</span>
             </Link>
             <Link
+              to="/support"
+              className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/20 p-4"
+            >
+              <span className="flex items-center gap-3 text-sm font-bold">
+                <MessageCircle className="size-4 text-primary" />
+                Contact support
+              </span>
+              <span className="text-mono text-[10px] uppercase text-muted-foreground">Open</span>
+            </Link>
+            <Link
+              to="/faq"
+              className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/20 p-4"
+            >
+              <span className="flex items-center gap-3 text-sm font-bold">
+                <HelpCircle className="size-4 text-muted-foreground" />
+                Help & FAQ
+              </span>
+              <span className="text-mono text-[10px] uppercase text-muted-foreground">Open</span>
+            </Link>
+            <Link
               to="/admin"
               className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/20 p-4"
             >

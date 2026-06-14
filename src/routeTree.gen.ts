@@ -17,6 +17,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
+import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedPracticeRouteImport } from './routes/_authenticated/practice'
@@ -24,6 +25,7 @@ import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authen
 import { Route as AuthenticatedLeaderboardRouteImport } from './routes/_authenticated/leaderboard'
 import { Route as AuthenticatedJoinRouteImport } from './routes/_authenticated/join'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
+import { Route as AuthenticatedFaqRouteImport } from './routes/_authenticated/faq'
 import { Route as AuthenticatedCreateRouteImport } from './routes/_authenticated/create'
 import { Route as AuthenticatedBankingRouteImport } from './routes/_authenticated/banking'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
@@ -75,6 +77,11 @@ const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -110,6 +117,11 @@ const AuthenticatedJoinRoute = AuthenticatedJoinRouteImport.update({
 const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedFaqRoute = AuthenticatedFaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedCreateRoute = AuthenticatedCreateRouteImport.update({
@@ -182,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/banking': typeof AuthenticatedBankingRoute
   '/create': typeof AuthenticatedCreateRoute
+  '/faq': typeof AuthenticatedFaqRoute
   '/home': typeof AuthenticatedHomeRoute
   '/join': typeof AuthenticatedJoinRoute
   '/leaderboard': typeof AuthenticatedLeaderboardRoute
@@ -189,6 +202,7 @@ export interface FileRoutesByFullPath {
   '/practice': typeof AuthenticatedPracticeRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/support': typeof AuthenticatedSupportRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/match/$id': typeof AuthenticatedMatchIdRoute
   '/play/$id': typeof AuthenticatedPlayIdRoute
@@ -209,6 +223,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/banking': typeof AuthenticatedBankingRoute
   '/create': typeof AuthenticatedCreateRoute
+  '/faq': typeof AuthenticatedFaqRoute
   '/home': typeof AuthenticatedHomeRoute
   '/join': typeof AuthenticatedJoinRoute
   '/leaderboard': typeof AuthenticatedLeaderboardRoute
@@ -216,6 +231,7 @@ export interface FileRoutesByTo {
   '/practice': typeof AuthenticatedPracticeRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/support': typeof AuthenticatedSupportRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/match/$id': typeof AuthenticatedMatchIdRoute
   '/play/$id': typeof AuthenticatedPlayIdRoute
@@ -238,6 +254,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/banking': typeof AuthenticatedBankingRoute
   '/_authenticated/create': typeof AuthenticatedCreateRoute
+  '/_authenticated/faq': typeof AuthenticatedFaqRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/join': typeof AuthenticatedJoinRoute
   '/_authenticated/leaderboard': typeof AuthenticatedLeaderboardRoute
@@ -245,6 +262,7 @@ export interface FileRoutesById {
   '/_authenticated/practice': typeof AuthenticatedPracticeRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
   '/_authenticated/match/$id': typeof AuthenticatedMatchIdRoute
   '/_authenticated/play/$id': typeof AuthenticatedPlayIdRoute
@@ -267,6 +285,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/banking'
     | '/create'
+    | '/faq'
     | '/home'
     | '/join'
     | '/leaderboard'
@@ -274,6 +293,7 @@ export interface FileRouteTypes {
     | '/practice'
     | '/profile'
     | '/settings'
+    | '/support'
     | '/wallet'
     | '/match/$id'
     | '/play/$id'
@@ -294,6 +314,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/banking'
     | '/create'
+    | '/faq'
     | '/home'
     | '/join'
     | '/leaderboard'
@@ -301,6 +322,7 @@ export interface FileRouteTypes {
     | '/practice'
     | '/profile'
     | '/settings'
+    | '/support'
     | '/wallet'
     | '/match/$id'
     | '/play/$id'
@@ -322,6 +344,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/banking'
     | '/_authenticated/create'
+    | '/_authenticated/faq'
     | '/_authenticated/home'
     | '/_authenticated/join'
     | '/_authenticated/leaderboard'
@@ -329,6 +352,7 @@ export interface FileRouteTypes {
     | '/_authenticated/practice'
     | '/_authenticated/profile'
     | '/_authenticated/settings'
+    | '/_authenticated/support'
     | '/_authenticated/wallet'
     | '/_authenticated/match/$id'
     | '/_authenticated/play/$id'
@@ -411,6 +435,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWalletRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/support': {
+      id: '/_authenticated/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof AuthenticatedSupportRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
       path: '/settings'
@@ -458,6 +489,13 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof AuthenticatedHomeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/faq': {
+      id: '/_authenticated/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof AuthenticatedFaqRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/create': {
@@ -545,6 +583,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedBankingRoute: typeof AuthenticatedBankingRoute
   AuthenticatedCreateRoute: typeof AuthenticatedCreateRoute
+  AuthenticatedFaqRoute: typeof AuthenticatedFaqRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedJoinRoute: typeof AuthenticatedJoinRoute
   AuthenticatedLeaderboardRoute: typeof AuthenticatedLeaderboardRoute
@@ -552,6 +591,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPracticeRoute: typeof AuthenticatedPracticeRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
   AuthenticatedMatchIdRoute: typeof AuthenticatedMatchIdRoute
   AuthenticatedPlayIdRoute: typeof AuthenticatedPlayIdRoute
@@ -563,6 +603,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedBankingRoute: AuthenticatedBankingRoute,
   AuthenticatedCreateRoute: AuthenticatedCreateRoute,
+  AuthenticatedFaqRoute: AuthenticatedFaqRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedJoinRoute: AuthenticatedJoinRoute,
   AuthenticatedLeaderboardRoute: AuthenticatedLeaderboardRoute,
@@ -570,6 +611,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPracticeRoute: AuthenticatedPracticeRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedSupportRoute: AuthenticatedSupportRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
   AuthenticatedMatchIdRoute: AuthenticatedMatchIdRoute,
   AuthenticatedPlayIdRoute: AuthenticatedPlayIdRoute,
