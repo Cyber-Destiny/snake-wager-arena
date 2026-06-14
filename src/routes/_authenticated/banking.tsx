@@ -117,40 +117,6 @@ function BankingPage() {
   );
 }
 
-function KycForm({ onSubmit }: { onSubmit: (v: { bvn: string; firstName: string; lastName: string; dob: string }) => Promise<void> }) {
-  const [bvn, setBvn] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [dob, setDob] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const submit = async () => {
-    if (!/^\d{11}$/.test(bvn)) { toast.error("Enter 11-digit BVN"); return; }
-    if (firstName.length < 2 || lastName.length < 2) { toast.error("Enter your legal names"); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) { toast.error("Enter date of birth"); return; }
-    setBusy(true);
-    try { await onSubmit({ bvn, firstName, lastName, dob }); }
-    catch (e: any) { toast.error(e?.message ?? "Verification failed"); }
-    finally { setBusy(false); }
-  };
-
-  return (
-    <div className="mt-4 space-y-2">
-      <Input placeholder="11-digit BVN" value={bvn} onChange={setBvn} maxLength={11} inputMode="numeric" />
-      <div className="grid grid-cols-2 gap-2">
-        <Input placeholder="First name" value={firstName} onChange={setFirstName} />
-        <Input placeholder="Last name" value={lastName} onChange={setLastName} />
-      </div>
-      <Input placeholder="Date of birth" value={dob} onChange={setDob} type="date" />
-      <button onClick={submit} disabled={busy} className="w-full rounded-xl bg-primary py-3 text-sm font-bold uppercase text-primary-foreground disabled:opacity-60">
-        {busy ? "Verifying…" : "Verify identity"}
-      </button>
-      <p className="text-mono text-[10px] text-muted-foreground">
-        Your BVN is hashed; we never store the raw number. Used only for KYC compliance.
-      </p>
-    </div>
-  );
-}
 
 function AddBankForm({
   banks,
