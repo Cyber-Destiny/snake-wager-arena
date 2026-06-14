@@ -80,6 +80,16 @@ function SettingsPage() {
               <span className="text-mono text-[10px] uppercase text-muted-foreground">Open</span>
             </Link>
             <Link
+              to="/kyc"
+              className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/20 p-4"
+            >
+              <span className="flex items-center gap-3 text-sm font-bold">
+                <BadgeCheck className="size-4 text-primary" />
+                Verify identity
+              </span>
+              <span className="text-mono text-[10px] uppercase text-muted-foreground">Open</span>
+            </Link>
+            <Link
               to="/support"
               className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/20 p-4"
             >
