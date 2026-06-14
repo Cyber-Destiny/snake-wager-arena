@@ -54,18 +54,12 @@ function BankingPage() {
             </div>
           </div>
           {!kycVerified && (
-            <KycForm
-              onSubmit={async (v) => {
-                const res = await verifyFn({ data: v }) as any;
-                if (res.verified) {
-                  toast.success("Identity verified");
-                  qc.invalidateQueries({ queryKey: ["paymentsStatus"] });
-                  qc.invalidateQueries({ queryKey: ["me"] });
-                } else {
-                  toast.error("Verification did not match — try again");
-                }
-              }}
-            />
+            <Link
+              to="/kyc"
+              className="mt-4 block rounded-xl bg-primary py-3 text-center text-sm font-bold uppercase text-primary-foreground"
+            >
+              Verify identity
+            </Link>
           )}
         </section>
 
