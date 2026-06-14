@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, Volume2, Bell, Shield, LogOut, ShieldCheck, UserCog, HelpCircle, MessageCircle } from "lucide-react";
+import { ArrowLeft, Volume2, Bell, Shield, LogOut, ShieldCheck, UserCog, HelpCircle, MessageCircle, BadgeCheck } from "lucide-react";
 import { MobileFrame, SectionLabel } from "@/components/shell";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
