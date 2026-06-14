@@ -25,7 +25,7 @@ function BankingPage() {
   const resolveFn = useServerFn(resolveBankAccount);
   const saveFn = useServerFn(saveBankAccount);
   const deleteFn = useServerFn(deleteBankAccount);
-  const verifyFn = useServerFn(verifyBvn);
+  
 
   const statusQ = useQuery({ queryKey: ["paymentsStatus"], queryFn: () => statusFn() });
   const banksQ = useQuery({ queryKey: ["banks"], queryFn: () => banksFn() });
