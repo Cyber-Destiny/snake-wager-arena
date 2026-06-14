@@ -11,7 +11,6 @@ import {
   resolveBankAccount,
   saveBankAccount,
   deleteBankAccount,
-  verifyBvn,
 } from "@/lib/paystack.functions";
 
 export const Route = createFileRoute("/_authenticated/banking")({
