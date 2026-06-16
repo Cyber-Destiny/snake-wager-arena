@@ -12,7 +12,7 @@ export const RATE_LIMITS = {
   client_error: { max: 30, windowSecs: 600 },
   paystack_init: { max: 10, windowSecs: 3600 },
   paystack_verify: { max: 30, windowSecs: 600 },
-  kyc_verify: { max: 3, windowSecs: 86400 },
+  kyc_verify: { max: 8, windowSecs: 3600 },
   bank_resolve: { max: 20, windowSecs: 600 },
 } as const;
 
