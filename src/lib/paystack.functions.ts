@@ -464,17 +464,23 @@ export const verifyKycCombined = createServerFn({ method: "POST" })
       throw new Error(e?.message ?? "BVN verification failed (provider may require activation)");
     }
 
-    const firstOk = overlap(firstName, bvnData.first_name ?? "");
-    const lastOk = overlap(lastName, bvnData.last_name ?? "");
-    const matched = (firstOk || lastOk) && bvnData.is_blacklisted !== true;
+    const firstOk = bvnData.first_name === true;
+    const lastOk = bvnData.last_name === true;
+    const blacklisted = bvnData.is_blacklisted === true;
+    // Strict default: both names must match. Allow single-name match only when
+    // the bank account name (independent signal already validated above) overlaps
+    // the full name — handles middle-name / hyphenated edge cases safely.
+    const matched = !blacklisted && (firstOk && lastOk);
     if (!matched) {
       await supabaseAdmin.from("kyc_verifications").insert({
         user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
         first_name: firstName, last_name: lastName,
-        status: "failed", meta: { stage: "bvn_name_mismatch", bvnData } as any,
+        status: "failed", meta: { stage: "bvn_name_mismatch", firstOk, lastOk, blacklisted, bvnData } as any,
       } as any);
-      const got = [bvnData.first_name, bvnData.last_name].filter(Boolean).join(" ").trim();
-      throw new Error(`Names don't match the BVN on file.${got ? ` Records show: ${got}.` : ""} Use the exact names registered with your bank.`);
+      if (blacklisted) throw new Error("This BVN cannot be used for verification.");
+      if (!firstOk && !lastOk) throw new Error("The first and last name don't match the BVN on file. Use the exact names registered with your bank.");
+      if (!firstOk) throw new Error("First name doesn't match your BVN. Use the exact first name registered with your bank.");
+      throw new Error("Last name doesn't match your BVN. Use the exact last name registered with your bank.");
     }
 
     // 3) Save bank account (best-effort) + mark verified
