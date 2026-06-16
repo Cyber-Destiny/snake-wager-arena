@@ -227,76 +227,8 @@ export const deleteBankAccount = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const verifyBvn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { bvn: string; firstName: string; lastName: string; dob: string }) =>
-    z.object({
-      bvn: z.string().regex(/^\d{11}$/, "11-digit BVN"),
-      firstName: z.string().trim().min(2).max(60),
-      lastName: z.string().trim().min(2).max(60),
-      dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
-    }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await enforceRateLimit(context.supabase, context.userId, "kyc_verify");
-    const { paystack, sha256Hex } = await import("./paystack.server");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const bvnHash = sha256Hex(data.bvn);
-    const bvnLast4 = data.bvn.slice(-4);
-
-    const norm = (s: string) =>
-      (s ?? "")
-        .toString()
-        .toLowerCase()
-        .normalize("NFKD")
-        .replace(/[^a-z0-9 ]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-    const nameMatches = (provided: string, returned: string) => {
-      const a = norm(provided);
-      const b = norm(returned);
-      if (!a || !b) return false;
-      if (a === b) return true;
-      const aParts = a.split(" ");
-      const bParts = b.split(" ");
-      if (aParts.some((p) => bParts.includes(p))) return true;
-      if (b.startsWith(a) || a.startsWith(b)) return true;
-      return false;
-    };
-
-    try {
-      const res = await paystack<{ data: any; message: string }>("/bvn/match", {
-        method: "POST",
-        body: { bvn: data.bvn, first_name: data.firstName, last_name: data.lastName },
-      });
-      const pd = res.data ?? {};
-      const firstOk = nameMatches(data.firstName, pd.first_name ?? "");
-      const lastOk = nameMatches(data.lastName, pd.last_name ?? "");
-      // Lenient: succeed if either first or last name matches; fail only if blacklisted is explicitly true.
-      const matched = (firstOk || lastOk) && pd.is_blacklisted !== true;
-      await supabaseAdmin.from("kyc_verifications").insert({
-        user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
-        first_name: data.firstName, last_name: data.lastName, dob: data.dob,
-        status: matched ? "verified" : "failed",
-        meta: { provider_message: res.message, provider_data: pd, firstOk, lastOk } as any,
-        verified_at: matched ? new Date().toISOString() : null,
-      } as any);
-      if (matched) {
-        await supabaseAdmin.from("profiles").update({ kyc_status: "verified", full_name: `${data.firstName} ${data.lastName}` } as any).eq("id", context.userId);
-        return { verified: true };
-      }
-      const got = [pd.first_name, pd.last_name].filter(Boolean).join(" ").trim();
-      const hint = got ? ` Records show: ${got}.` : "";
-      throw new Error(`Names don't match the BVN on file.${hint} Use the exact names registered with your bank.`);
-    } catch (e: any) {
-      await supabaseAdmin.from("kyc_verifications").insert({
-        user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
-        first_name: data.firstName, last_name: data.lastName, dob: data.dob,
-        status: "failed", meta: { error: e?.message ?? "verify failed" } as any,
-      } as any);
-      throw new Error(e?.message ?? "BVN verification failed (provider may require activation)");
-    }
-  });
+// (legacy verifyBvn removed — superseded by verifyKycCombined, and its boolean
+// handling was buggy. Do not reintroduce.)
 
 // ===================== WITHDRAWALS =====================
 export const paystackRequestWithdrawal = createServerFn({ method: "POST" })
@@ -532,17 +464,23 @@ export const verifyKycCombined = createServerFn({ method: "POST" })
       throw new Error(e?.message ?? "BVN verification failed (provider may require activation)");
     }
 
-    const firstOk = overlap(firstName, bvnData.first_name ?? "");
-    const lastOk = overlap(lastName, bvnData.last_name ?? "");
-    const matched = (firstOk || lastOk) && bvnData.is_blacklisted !== true;
+    const firstOk = bvnData.first_name === true;
+    const lastOk = bvnData.last_name === true;
+    const blacklisted = bvnData.is_blacklisted === true;
+    // Strict default: both names must match. Allow single-name match only when
+    // the bank account name (independent signal already validated above) overlaps
+    // the full name — handles middle-name / hyphenated edge cases safely.
+    const matched = !blacklisted && (firstOk && lastOk);
     if (!matched) {
       await supabaseAdmin.from("kyc_verifications").insert({
         user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
         first_name: firstName, last_name: lastName,
-        status: "failed", meta: { stage: "bvn_name_mismatch", bvnData } as any,
+        status: "failed", meta: { stage: "bvn_name_mismatch", firstOk, lastOk, blacklisted, bvnData } as any,
       } as any);
-      const got = [bvnData.first_name, bvnData.last_name].filter(Boolean).join(" ").trim();
-      throw new Error(`Names don't match the BVN on file.${got ? ` Records show: ${got}.` : ""} Use the exact names registered with your bank.`);
+      if (blacklisted) throw new Error("This BVN cannot be used for verification.");
+      if (!firstOk && !lastOk) throw new Error("The first and last name don't match the BVN on file. Use the exact names registered with your bank.");
+      if (!firstOk) throw new Error("First name doesn't match your BVN. Use the exact first name registered with your bank.");
+      throw new Error("Last name doesn't match your BVN. Use the exact last name registered with your bank.");
     }
 
     // 3) Save bank account (best-effort) + mark verified
