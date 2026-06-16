@@ -520,12 +520,12 @@ export const verifyKycCombined = createServerFn({ method: "POST" })
 
     await supabaseAdmin.from("kyc_verifications").insert({
       user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
-      first_name: firstName, last_name: lastName,
-      status: "verified", meta: { bvnData, accountName } as any,
+      first_name: usedFirst, last_name: usedLast,
+      status: "verified", meta: { bvnData, accountName, triedReverse, canonicalFullName } as any,
       verified_at: new Date().toISOString(),
     } as any);
     await supabaseAdmin.from("profiles").update({
-      kyc_status: "verified", full_name: data.fullName, phone: data.phone,
+      kyc_status: "verified", full_name: canonicalFullName, phone: data.phone,
     } as any).eq("id", context.userId);
     await supabaseAdmin.from("notifications").insert({
       user_id: context.userId, title: "Identity verified",
