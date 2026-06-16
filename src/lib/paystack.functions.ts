@@ -447,14 +447,33 @@ export const verifyKycCombined = createServerFn({ method: "POST" })
       throw new Error(`The account belongs to "${accountName}" — it must match your full name`);
     }
 
-    // 2) BVN match
-    let bvnData: any = null;
-    try {
+    // 2) BVN match — try both name orders (user may have entered surname first)
+    const tryMatch = async (fn: string, ln: string) => {
       const res = await paystack<{ data: any; message: string }>("/bvn/match", {
         method: "POST",
-        body: { bvn: data.bvn, first_name: firstName, last_name: lastName },
+        body: { bvn: data.bvn, first_name: fn, last_name: ln },
       });
-      bvnData = res.data ?? {};
+      return res.data ?? {};
+    };
+
+    let bvnData: any = null;
+    let usedFirst = firstName;
+    let usedLast = lastName;
+    let triedReverse = false;
+    try {
+      bvnData = await tryMatch(firstName, lastName);
+      const ok = bvnData.first_name === true && bvnData.last_name === true && bvnData.is_blacklisted !== true;
+      if (!ok && parts.length >= 2 && firstName.toLowerCase() !== lastName.toLowerCase()) {
+        triedReverse = true;
+        const rev = await tryMatch(lastName, firstName);
+        if (rev.first_name === true && rev.last_name === true && rev.is_blacklisted !== true) {
+          bvnData = rev;
+          usedFirst = lastName;
+          usedLast = firstName;
+        } else if (!(bvnData.first_name === true || bvnData.last_name === true)) {
+          bvnData = rev;
+        }
+      }
     } catch (e: any) {
       await supabaseAdmin.from("kyc_verifications").insert({
         user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
@@ -467,21 +486,19 @@ export const verifyKycCombined = createServerFn({ method: "POST" })
     const firstOk = bvnData.first_name === true;
     const lastOk = bvnData.last_name === true;
     const blacklisted = bvnData.is_blacklisted === true;
-    // Strict default: both names must match. Allow single-name match only when
-    // the bank account name (independent signal already validated above) overlaps
-    // the full name — handles middle-name / hyphenated edge cases safely.
-    const matched = !blacklisted && (firstOk && lastOk);
+    const matched = !blacklisted && firstOk && lastOk;
     if (!matched) {
       await supabaseAdmin.from("kyc_verifications").insert({
         user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
-        first_name: firstName, last_name: lastName,
-        status: "failed", meta: { stage: "bvn_name_mismatch", firstOk, lastOk, blacklisted, bvnData } as any,
+        first_name: usedFirst, last_name: usedLast,
+        status: "failed", meta: { stage: "bvn_name_mismatch", firstOk, lastOk, blacklisted, triedReverse, bvnData } as any,
       } as any);
       if (blacklisted) throw new Error("This BVN cannot be used for verification.");
-      if (!firstOk && !lastOk) throw new Error("The first and last name don't match the BVN on file. Use the exact names registered with your bank.");
-      if (!firstOk) throw new Error("First name doesn't match your BVN. Use the exact first name registered with your bank.");
-      throw new Error("Last name doesn't match your BVN. Use the exact last name registered with your bank.");
+      throw new Error("The names don't match the BVN on file. Enter your name exactly as registered with your bank (first name first, then surname).");
     }
+
+    // Canonicalise stored name to the order Paystack accepted
+    const canonicalFullName = `${usedFirst} ${usedLast}`;
 
     // 3) Save bank account (best-effort) + mark verified
     try {
