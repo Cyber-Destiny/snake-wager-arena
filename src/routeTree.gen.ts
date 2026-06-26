@@ -14,6 +14,7 @@ import { Route as ResponsibleGamingRouteImport } from './routes/responsible-gami
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AffiliateRouteImport } from './routes/affiliate'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
@@ -34,10 +35,13 @@ import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedResultIdRouteImport } from './routes/_authenticated/result.$id'
 import { Route as AuthenticatedPlayIdRouteImport } from './routes/_authenticated/play.$id'
 import { Route as AuthenticatedMatchIdRouteImport } from './routes/_authenticated/match.$id'
+import { Route as AuthenticatedAffiliateDashboardRouteImport } from './routes/_authenticated/affiliate.dashboard'
+import { Route as AuthenticatedAdminAffiliatesRouteImport } from './routes/_authenticated/admin.affiliates'
 import { Route as ApiPublicHooksPaystackWebhookRouteImport } from './routes/api/public/hooks/paystack-webhook'
 import { Route as ApiPublicHooksHealthRouteImport } from './routes/api/public/hooks/health'
 import { Route as ApiPublicHooksClientErrorRouteImport } from './routes/api/public/hooks/client-error'
 import { Route as ApiPublicHooksCancelStaleRouteImport } from './routes/api/public/hooks/cancel-stale'
+import { Route as ApiPublicHooksAffiliateClickRouteImport } from './routes/api/public/hooks/affiliate-click'
 
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
@@ -62,6 +66,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AffiliateRoute = AffiliateRouteImport.update({
+  id: '/affiliate',
+  path: '/affiliate',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -165,6 +174,18 @@ const AuthenticatedMatchIdRoute = AuthenticatedMatchIdRouteImport.update({
   path: '/match/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAffiliateDashboardRoute =
+  AuthenticatedAffiliateDashboardRouteImport.update({
+    id: '/affiliate/dashboard',
+    path: '/affiliate/dashboard',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminAffiliatesRoute =
+  AuthenticatedAdminAffiliatesRouteImport.update({
+    id: '/affiliates',
+    path: '/affiliates',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const ApiPublicHooksPaystackWebhookRoute =
   ApiPublicHooksPaystackWebhookRouteImport.update({
     id: '/api/public/hooks/paystack-webhook',
@@ -188,16 +209,23 @@ const ApiPublicHooksCancelStaleRoute =
     path: '/api/public/hooks/cancel-stale',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksAffiliateClickRoute =
+  ApiPublicHooksAffiliateClickRouteImport.update({
+    id: '/api/public/hooks/affiliate-click',
+    path: '/api/public/hooks/affiliate-click',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/affiliate': typeof AffiliateRoute
   '/auth': typeof AuthRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/responsible-gaming': typeof ResponsibleGamingRoute
   '/terms': typeof TermsRoute
   '/account': typeof AuthenticatedAccountRoute
-  '/admin': typeof AuthenticatedAdminRoute
+  '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/banking': typeof AuthenticatedBankingRoute
   '/create': typeof AuthenticatedCreateRoute
   '/faq': typeof AuthenticatedFaqRoute
@@ -211,9 +239,12 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/support': typeof AuthenticatedSupportRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/admin/affiliates': typeof AuthenticatedAdminAffiliatesRoute
+  '/affiliate/dashboard': typeof AuthenticatedAffiliateDashboardRoute
   '/match/$id': typeof AuthenticatedMatchIdRoute
   '/play/$id': typeof AuthenticatedPlayIdRoute
   '/result/$id': typeof AuthenticatedResultIdRoute
+  '/api/public/hooks/affiliate-click': typeof ApiPublicHooksAffiliateClickRoute
   '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
   '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
   '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
@@ -221,13 +252,14 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/affiliate': typeof AffiliateRoute
   '/auth': typeof AuthRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/responsible-gaming': typeof ResponsibleGamingRoute
   '/terms': typeof TermsRoute
   '/account': typeof AuthenticatedAccountRoute
-  '/admin': typeof AuthenticatedAdminRoute
+  '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/banking': typeof AuthenticatedBankingRoute
   '/create': typeof AuthenticatedCreateRoute
   '/faq': typeof AuthenticatedFaqRoute
@@ -241,9 +273,12 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/support': typeof AuthenticatedSupportRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/admin/affiliates': typeof AuthenticatedAdminAffiliatesRoute
+  '/affiliate/dashboard': typeof AuthenticatedAffiliateDashboardRoute
   '/match/$id': typeof AuthenticatedMatchIdRoute
   '/play/$id': typeof AuthenticatedPlayIdRoute
   '/result/$id': typeof AuthenticatedResultIdRoute
+  '/api/public/hooks/affiliate-click': typeof ApiPublicHooksAffiliateClickRoute
   '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
   '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
   '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
@@ -253,13 +288,14 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/affiliate': typeof AffiliateRoute
   '/auth': typeof AuthRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/responsible-gaming': typeof ResponsibleGamingRoute
   '/terms': typeof TermsRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
-  '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/banking': typeof AuthenticatedBankingRoute
   '/_authenticated/create': typeof AuthenticatedCreateRoute
   '/_authenticated/faq': typeof AuthenticatedFaqRoute
@@ -273,9 +309,12 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
+  '/_authenticated/admin/affiliates': typeof AuthenticatedAdminAffiliatesRoute
+  '/_authenticated/affiliate/dashboard': typeof AuthenticatedAffiliateDashboardRoute
   '/_authenticated/match/$id': typeof AuthenticatedMatchIdRoute
   '/_authenticated/play/$id': typeof AuthenticatedPlayIdRoute
   '/_authenticated/result/$id': typeof AuthenticatedResultIdRoute
+  '/api/public/hooks/affiliate-click': typeof ApiPublicHooksAffiliateClickRoute
   '/api/public/hooks/cancel-stale': typeof ApiPublicHooksCancelStaleRoute
   '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
   '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
@@ -285,6 +324,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/affiliate'
     | '/auth'
     | '/privacy'
     | '/reset-password'
@@ -305,9 +345,12 @@ export interface FileRouteTypes {
     | '/settings'
     | '/support'
     | '/wallet'
+    | '/admin/affiliates'
+    | '/affiliate/dashboard'
     | '/match/$id'
     | '/play/$id'
     | '/result/$id'
+    | '/api/public/hooks/affiliate-click'
     | '/api/public/hooks/cancel-stale'
     | '/api/public/hooks/client-error'
     | '/api/public/hooks/health'
@@ -315,6 +358,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/affiliate'
     | '/auth'
     | '/privacy'
     | '/reset-password'
@@ -335,9 +379,12 @@ export interface FileRouteTypes {
     | '/settings'
     | '/support'
     | '/wallet'
+    | '/admin/affiliates'
+    | '/affiliate/dashboard'
     | '/match/$id'
     | '/play/$id'
     | '/result/$id'
+    | '/api/public/hooks/affiliate-click'
     | '/api/public/hooks/cancel-stale'
     | '/api/public/hooks/client-error'
     | '/api/public/hooks/health'
@@ -346,6 +393,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/affiliate'
     | '/auth'
     | '/privacy'
     | '/reset-password'
@@ -366,9 +414,12 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/support'
     | '/_authenticated/wallet'
+    | '/_authenticated/admin/affiliates'
+    | '/_authenticated/affiliate/dashboard'
     | '/_authenticated/match/$id'
     | '/_authenticated/play/$id'
     | '/_authenticated/result/$id'
+    | '/api/public/hooks/affiliate-click'
     | '/api/public/hooks/cancel-stale'
     | '/api/public/hooks/client-error'
     | '/api/public/hooks/health'
@@ -378,11 +429,13 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AffiliateRoute: typeof AffiliateRoute
   AuthRoute: typeof AuthRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ResponsibleGamingRoute: typeof ResponsibleGamingRoute
   TermsRoute: typeof TermsRoute
+  ApiPublicHooksAffiliateClickRoute: typeof ApiPublicHooksAffiliateClickRoute
   ApiPublicHooksCancelStaleRoute: typeof ApiPublicHooksCancelStaleRoute
   ApiPublicHooksClientErrorRoute: typeof ApiPublicHooksClientErrorRoute
   ApiPublicHooksHealthRoute: typeof ApiPublicHooksHealthRoute
@@ -424,6 +477,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/affiliate': {
+      id: '/affiliate'
+      path: '/affiliate'
+      fullPath: '/affiliate'
+      preLoaderRoute: typeof AffiliateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -566,6 +626,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMatchIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/affiliate/dashboard': {
+      id: '/_authenticated/affiliate/dashboard'
+      path: '/affiliate/dashboard'
+      fullPath: '/affiliate/dashboard'
+      preLoaderRoute: typeof AuthenticatedAffiliateDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/affiliates': {
+      id: '/_authenticated/admin/affiliates'
+      path: '/affiliates'
+      fullPath: '/admin/affiliates'
+      preLoaderRoute: typeof AuthenticatedAdminAffiliatesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/api/public/hooks/paystack-webhook': {
       id: '/api/public/hooks/paystack-webhook'
       path: '/api/public/hooks/paystack-webhook'
@@ -594,12 +668,30 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksCancelStaleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/affiliate-click': {
+      id: '/api/public/hooks/affiliate-click'
+      path: '/api/public/hooks/affiliate-click'
+      fullPath: '/api/public/hooks/affiliate-click'
+      preLoaderRoute: typeof ApiPublicHooksAffiliateClickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminAffiliatesRoute: typeof AuthenticatedAdminAffiliatesRoute
+}
+
+const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminAffiliatesRoute: AuthenticatedAdminAffiliatesRoute,
+}
+
+const AuthenticatedAdminRouteWithChildren =
+  AuthenticatedAdminRoute._addFileChildren(AuthenticatedAdminRouteChildren)
+
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
-  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedBankingRoute: typeof AuthenticatedBankingRoute
   AuthenticatedCreateRoute: typeof AuthenticatedCreateRoute
   AuthenticatedFaqRoute: typeof AuthenticatedFaqRoute
@@ -613,6 +705,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
+  AuthenticatedAffiliateDashboardRoute: typeof AuthenticatedAffiliateDashboardRoute
   AuthenticatedMatchIdRoute: typeof AuthenticatedMatchIdRoute
   AuthenticatedPlayIdRoute: typeof AuthenticatedPlayIdRoute
   AuthenticatedResultIdRoute: typeof AuthenticatedResultIdRoute
@@ -620,7 +713,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
-  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedBankingRoute: AuthenticatedBankingRoute,
   AuthenticatedCreateRoute: AuthenticatedCreateRoute,
   AuthenticatedFaqRoute: AuthenticatedFaqRoute,
@@ -634,6 +727,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,
+  AuthenticatedAffiliateDashboardRoute: AuthenticatedAffiliateDashboardRoute,
   AuthenticatedMatchIdRoute: AuthenticatedMatchIdRoute,
   AuthenticatedPlayIdRoute: AuthenticatedPlayIdRoute,
   AuthenticatedResultIdRoute: AuthenticatedResultIdRoute,
@@ -645,11 +739,13 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AffiliateRoute: AffiliateRoute,
   AuthRoute: AuthRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ResponsibleGamingRoute: ResponsibleGamingRoute,
   TermsRoute: TermsRoute,
+  ApiPublicHooksAffiliateClickRoute: ApiPublicHooksAffiliateClickRoute,
   ApiPublicHooksCancelStaleRoute: ApiPublicHooksCancelStaleRoute,
   ApiPublicHooksClientErrorRoute: ApiPublicHooksClientErrorRoute,
   ApiPublicHooksHealthRoute: ApiPublicHooksHealthRoute,

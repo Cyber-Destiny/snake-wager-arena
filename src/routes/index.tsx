@@ -1,4 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { Shield, Trophy, Zap, Mic, Lock, Gavel } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -22,6 +23,21 @@ export const Route = createFileRoute("/")({
 });
 
 function Landing() {
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const ref = params.get("ref");
+      if (ref && /^[a-zA-Z0-9_]{2,40}$/.test(ref)) {
+        document.cookie = `esnaked_ref=${encodeURIComponent(ref)}; path=/; max-age=${60 * 60 * 24 * 90}; samesite=lax`;
+        localStorage.setItem("esnaked_ref", ref);
+        fetch("/api/public/hooks/affiliate-click", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ code: ref, referer: document.referrer || undefined }),
+        }).catch(() => {});
+      }
+    } catch {}
+  }, []);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5">

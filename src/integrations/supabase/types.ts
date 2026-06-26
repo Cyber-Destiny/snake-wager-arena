@@ -14,6 +14,192 @@ export type Database = {
   }
   public: {
     Tables: {
+      affiliate_clicks: {
+        Row: {
+          affiliate_id: string | null
+          code: string
+          country: string | null
+          created_at: string
+          id: string
+          ip_hash: string | null
+          referer: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          affiliate_id?: string | null
+          code: string
+          country?: string | null
+          created_at?: string
+          id?: string
+          ip_hash?: string | null
+          referer?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          affiliate_id?: string | null
+          code?: string
+          country?: string | null
+          created_at?: string
+          id?: string
+          ip_hash?: string | null
+          referer?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_clicks_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      affiliate_referrals: {
+        Row: {
+          affiliate_id: string
+          code: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          affiliate_id: string
+          code: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          affiliate_id?: string
+          code?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_referrals_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      affiliate_withdrawals: {
+        Row: {
+          account_name: string
+          account_number: string
+          admin_note: string | null
+          affiliate_id: string
+          amount_kobo: number
+          bank_name: string
+          created_at: string
+          id: string
+          processed_at: string | null
+          processed_by: string | null
+          status: Database["public"]["Enums"]["affiliate_withdrawal_status"]
+          transaction_ref: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_name: string
+          account_number: string
+          admin_note?: string | null
+          affiliate_id: string
+          amount_kobo: number
+          bank_name: string
+          created_at?: string
+          id?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          status?: Database["public"]["Enums"]["affiliate_withdrawal_status"]
+          transaction_ref?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_name?: string
+          account_number?: string
+          admin_note?: string | null
+          affiliate_id?: string
+          amount_kobo?: number
+          bank_name?: string
+          created_at?: string
+          id?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          status?: Database["public"]["Enums"]["affiliate_withdrawal_status"]
+          transaction_ref?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_withdrawals_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      affiliates: {
+        Row: {
+          account_name: string | null
+          account_number: string | null
+          application_notes: string | null
+          audience_size: string | null
+          bank_name: string | null
+          code: string
+          commission_pct: number
+          created_at: string
+          denied_reason: string | null
+          email: string
+          full_name: string
+          id: string
+          social_handle: string | null
+          status: Database["public"]["Enums"]["affiliate_status"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_name?: string | null
+          account_number?: string | null
+          application_notes?: string | null
+          audience_size?: string | null
+          bank_name?: string | null
+          code: string
+          commission_pct?: number
+          created_at?: string
+          denied_reason?: string | null
+          email: string
+          full_name: string
+          id?: string
+          social_handle?: string | null
+          status?: Database["public"]["Enums"]["affiliate_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_name?: string | null
+          account_number?: string | null
+          application_notes?: string | null
+          audience_size?: string | null
+          bank_name?: string | null
+          code?: string
+          commission_pct?: number
+          created_at?: string
+          denied_reason?: string | null
+          email?: string
+          full_name?: string
+          id?: string
+          social_handle?: string | null
+          status?: Database["public"]["Enums"]["affiliate_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       app_config: {
         Row: {
           key: string
@@ -100,6 +286,54 @@ export type Database = {
           verified_at?: string
         }
         Relationships: []
+      }
+      commission_ledger: {
+        Row: {
+          affiliate_id: string
+          commission_kobo: number
+          commission_pct_snapshot: number
+          created_at: string
+          id: string
+          match_id: string | null
+          platform_revenue_kobo: number
+          referred_user_id: string
+        }
+        Insert: {
+          affiliate_id: string
+          commission_kobo: number
+          commission_pct_snapshot: number
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          platform_revenue_kobo: number
+          referred_user_id: string
+        }
+        Update: {
+          affiliate_id?: string
+          commission_kobo?: number
+          commission_pct_snapshot?: number
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          platform_revenue_kobo?: number
+          referred_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commission_ledger_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commission_ledger_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       cron_heartbeat: {
         Row: {
@@ -473,6 +707,8 @@ export type Database = {
           is_suspended: boolean
           kyc_status: string
           phone: string | null
+          referred_by_affiliate_id: string | null
+          referred_by_code: string | null
           suspended_reason: string | null
           updated_at: string
           username: string
@@ -488,6 +724,8 @@ export type Database = {
           is_suspended?: boolean
           kyc_status?: string
           phone?: string | null
+          referred_by_affiliate_id?: string | null
+          referred_by_code?: string | null
           suspended_reason?: string | null
           updated_at?: string
           username: string
@@ -503,6 +741,8 @@ export type Database = {
           is_suspended?: boolean
           kyc_status?: string
           phone?: string | null
+          referred_by_affiliate_id?: string | null
+          referred_by_code?: string | null
           suspended_reason?: string | null
           updated_at?: string
           username?: string
@@ -776,7 +1016,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      affiliate_process_withdrawal: {
+        Args: { _approve: boolean; _note: string; _ref?: string; _wid: string }
+        Returns: undefined
+      }
+      affiliate_record_click: {
+        Args: { _code: string; _ip_hash: string; _ref: string; _ua: string }
+        Returns: undefined
+      }
+      affiliate_request_withdrawal: {
+        Args: { _amount: number }
+        Returns: string
+      }
       claim_first_admin: { Args: never; Returns: boolean }
+      claim_support_admin: { Args: never; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -833,6 +1086,8 @@ export type Database = {
       }
     }
     Enums: {
+      affiliate_status: "pending" | "active" | "suspended" | "rejected"
+      affiliate_withdrawal_status: "pending" | "approved" | "rejected" | "paid"
       app_role: "admin" | "moderator" | "user"
       dispute_status: "pending" | "upheld" | "rejected" | "refunded"
       match_status: "open" | "ready" | "live" | "completed" | "cancelled"
@@ -968,6 +1223,8 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      affiliate_status: ["pending", "active", "suspended", "rejected"],
+      affiliate_withdrawal_status: ["pending", "approved", "rejected", "paid"],
       app_role: ["admin", "moderator", "user"],
       dispute_status: ["pending", "upheld", "rejected", "refunded"],
       match_status: ["open", "ready", "live", "completed", "cancelled"],
