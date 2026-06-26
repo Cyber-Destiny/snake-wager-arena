@@ -130,6 +130,13 @@ function AdminPage() {
           </p>
         </div>
 
+        <Link to="/admin/affiliates" className="block rounded-2xl border border-primary/40 bg-primary/10 p-4">
+          <p className="text-sm font-bold text-primary">Affiliate program →</p>
+          <p className="text-xs text-muted-foreground">Review applications, manage affiliates, approve payouts.</p>
+        </Link>
+
+
+
         <section>
           <SectionLabel>Pending disputes ({pending.length})</SectionLabel>
           {pending.length === 0 ? (
