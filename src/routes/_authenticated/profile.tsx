@@ -47,6 +47,15 @@ function ProfilePage() {
           <p className="text-display text-3xl font-black text-primary">₦{ngn(state.user.totalWinnings)}</p>
         </section>
 
+        <Link
+          to="/affiliate/dashboard"
+          className="block rounded-2xl border border-primary/40 bg-gradient-to-r from-primary/20 to-secondary/10 p-4"
+        >
+          <p className="text-mono text-[10px] uppercase tracking-widest text-primary">Affiliate program</p>
+          <p className="mt-1 text-sm font-bold">Earn 20% revenue share →</p>
+          <p className="text-xs text-muted-foreground">Refer players and earn from every wager.</p>
+        </Link>
+
         <section>
           <SectionLabel right={<History className="size-4 text-muted-foreground" />}>Match History</SectionLabel>
           <div className="space-y-2">

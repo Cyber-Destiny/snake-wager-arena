@@ -41,10 +41,19 @@ function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       } else if (mode === "signup") {
+        const refCode = (() => {
+          try {
+            const m = document.cookie.match(/(?:^|; )esnaked_ref=([^;]+)/);
+            return m ? decodeURIComponent(m[1]) : localStorage.getItem("esnaked_ref") || undefined;
+          } catch { return undefined; }
+        })();
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin },
+          options: {
+            emailRedirectTo: window.location.origin,
+            data: refCode ? { ref_code: refCode } : undefined,
+          },
         });
         if (error) throw error;
         toast.success("Account created. Check your email to confirm.");
