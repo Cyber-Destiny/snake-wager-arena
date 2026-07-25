@@ -154,6 +154,16 @@ function AuthPage() {
               className="w-full rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm outline-none focus:border-primary"
             />
           )}
+          {mode === "signup" && (
+            <input
+              type="text"
+              placeholder="Promo / referral code (optional)"
+              value={refCodeInput}
+              onChange={(e) => setRefCodeInput(e.target.value.toUpperCase())}
+              maxLength={24}
+              className="w-full rounded-xl border border-border bg-muted/30 px-4 py-3 text-mono text-sm uppercase tracking-widest outline-none focus:border-primary"
+            />
+          )}
           <button
             type="submit"
             disabled={busy}
