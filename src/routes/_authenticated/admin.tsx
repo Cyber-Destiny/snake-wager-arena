@@ -14,6 +14,7 @@ import {
   adminOps,
 } from "@/lib/api.functions";
 import { adminListIntents, adminPaystackRefund } from "@/lib/paystack.functions";
+import { claimSupportAdmin } from "@/lib/affiliate.functions";
 
 import { ngn } from "@/lib/format";
 
@@ -64,8 +65,15 @@ function AdminPage() {
     onError: (e: any) => toast.error(e?.message ?? "Failed to resolve"),
   });
 
+  const claimSupport = useServerFn(claimSupportAdmin);
   const claimMut = useMutation({
-    mutationFn: () => claim(),
+    mutationFn: async () => {
+      // Try support-email auto-claim first (support@esnaked.com), then fall back to first-admin.
+      const s = await claimSupport().catch(() => null);
+      if (s?.granted) return { granted: true, via: "support" as const };
+      const r = await claim();
+      return { ...r, via: "first" as const };
+    },
     onSuccess: async (res: any) => {
       if (res?.granted) {
         toast.success("Admin role granted");
@@ -73,7 +81,7 @@ function AdminPage() {
         await statusQ.refetch();
       } else {
         await statusQ.refetch();
-        toast.error("Admin role was not granted because an admin already exists");
+        toast.error("Admin already exists. Sign in as support@esnaked.com (confirmed email) to get admin.");
       }
     },
     onError: (e: any) => toast.error(e?.message ?? "Failed to claim admin"),

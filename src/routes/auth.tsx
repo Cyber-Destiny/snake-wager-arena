@@ -24,7 +24,17 @@ function AuthPage() {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+  const [refCodeInput, setRefCodeInput] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Prefill referral code from cookie/localStorage
+  useEffect(() => {
+    try {
+      const m = document.cookie.match(/(?:^|; )esnaked_ref=([^;]+)/);
+      const stored = m ? decodeURIComponent(m[1]) : localStorage.getItem("esnaked_ref");
+      if (stored) setRefCodeInput(stored);
+    } catch {}
+  }, []);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
@@ -42,6 +52,8 @@ function AuthPage() {
         if (error) throw error;
       } else if (mode === "signup") {
         const refCode = (() => {
+          const typed = refCodeInput.trim();
+          if (typed) return typed;
           try {
             const m = document.cookie.match(/(?:^|; )esnaked_ref=([^;]+)/);
             return m ? decodeURIComponent(m[1]) : localStorage.getItem("esnaked_ref") || undefined;
@@ -140,6 +152,16 @@ function AuthPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm outline-none focus:border-primary"
+            />
+          )}
+          {mode === "signup" && (
+            <input
+              type="text"
+              placeholder="Promo / referral code (optional)"
+              value={refCodeInput}
+              onChange={(e) => setRefCodeInput(e.target.value.toUpperCase())}
+              maxLength={24}
+              className="w-full rounded-xl border border-border bg-muted/30 px-4 py-3 text-mono text-sm uppercase tracking-widest outline-none focus:border-primary"
             />
           )}
           <button
