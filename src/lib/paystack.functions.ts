@@ -398,7 +398,7 @@ export const verifyKycCombined = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     await enforceRateLimit(context.supabase, context.userId, "kyc_verify");
-    const { sha256Hex } = await import("./paystack.server");
+    const { paystack, sha256Hex } = await import("./paystack.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: profile } = await supabaseAdmin
@@ -414,7 +414,7 @@ export const verifyKycCombined = createServerFn({ method: "POST" })
     const bvnLast4 = data.bvn.slice(-4);
     const canonicalFullName = data.fullName.trim().replace(/\s+/g, " ");
 
-    // Simulated verification — no external Paystack call.
+    // Simulated identity check — no /bvn/match or /bank/resolve call.
     await new Promise((r) => setTimeout(r, 1500));
 
     // Look up bank display name from cached list if available; fall back to code.
@@ -426,12 +426,26 @@ export const verifyKycCombined = createServerFn({ method: "POST" })
       }
     } catch { /* noop */ }
 
+    // Create a Paystack transfer recipient so withdrawals can actually pay out.
+    // Best-effort: if this fails, KYC still succeeds — user can add a bank later.
+    let recipientCode: string | null = null;
+    try {
+      const recipient = await paystack<{ data: { recipient_code: string } }>("/transferrecipient", {
+        method: "POST",
+        body: { type: "nuban", name: canonicalFullName, account_number: data.accountNumber, bank_code: data.bankCode, currency: "NGN" },
+      });
+      recipientCode = recipient.data.recipient_code;
+    } catch (e: any) {
+      await logServerError({ source: "server", route: "verifyKycCombined", userId: context.userId, message: "recipient create failed: " + (e?.message ?? "") });
+    }
+
     await supabaseAdmin.from("bank_accounts").update({ is_default: false } as any).eq("user_id", context.userId);
     await supabaseAdmin.from("bank_accounts").insert({
       user_id: context.userId, bank_code: data.bankCode, bank_name: bankName,
       account_number: data.accountNumber, account_name: canonicalFullName,
-      recipient_code: null, is_default: true,
+      recipient_code: recipientCode, is_default: true,
     } as any);
+
 
     await supabaseAdmin.from("kyc_verifications").insert({
       user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
