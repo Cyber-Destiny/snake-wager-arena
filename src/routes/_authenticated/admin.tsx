@@ -14,6 +14,7 @@ import {
   adminOps,
 } from "@/lib/api.functions";
 import { adminListIntents, adminPaystackRefund } from "@/lib/paystack.functions";
+import { claimSupportAdmin } from "@/lib/affiliate.functions";
 
 import { ngn } from "@/lib/format";
 
