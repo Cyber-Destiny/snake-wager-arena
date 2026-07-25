@@ -412,116 +412,45 @@ export const verifyKycCombined = createServerFn({ method: "POST" })
     const lastName = parts[parts.length - 1];
     const bvnHash = sha256Hex(data.bvn);
     const bvnLast4 = data.bvn.slice(-4);
+    const canonicalFullName = data.fullName.trim().replace(/\s+/g, " ");
 
-    const norm = (s: string) => (s ?? "").toString().toLowerCase().normalize("NFKD")
-      .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-    const tokens = (s: string) => new Set(norm(s).split(" ").filter(Boolean));
-    const overlap = (a: string, b: string) => {
-      const ta = tokens(a), tb = tokens(b);
-      for (const t of ta) if (t.length >= 2 && tb.has(t)) return true;
-      return false;
-    };
+    // Simulated identity check — no /bvn/match or /bank/resolve call.
+    await new Promise((r) => setTimeout(r, 1500));
 
-    // 1) Resolve bank account
-    let accountName = "";
+    // Look up bank display name from cached list if available; fall back to code.
+    let bankName = data.bankCode;
     try {
-      const res = await paystack<{ data: { account_name: string } }>(
-        "/bank/resolve", { query: { account_number: data.accountNumber, bank_code: data.bankCode } },
-      );
-      accountName = res.data.account_name;
-    } catch (e: any) {
-      await supabaseAdmin.from("kyc_verifications").insert({
-        user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
-        first_name: firstName, last_name: lastName,
-        status: "failed", meta: { stage: "bank_resolve", error: e?.message } as any,
-      } as any);
-      throw new Error(e?.message ?? "Could not verify your bank account — check the bank and account number");
-    }
-
-    if (!overlap(data.fullName, accountName)) {
-      await supabaseAdmin.from("kyc_verifications").insert({
-        user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
-        first_name: firstName, last_name: lastName,
-        status: "failed", meta: { stage: "name_account_mismatch", accountName } as any,
-      } as any);
-      throw new Error(`The account belongs to "${accountName}" — it must match your full name`);
-    }
-
-    // 2) BVN match — try both name orders (user may have entered surname first)
-    const tryMatch = async (fn: string, ln: string) => {
-      const res = await paystack<{ data: any; message: string }>("/bvn/match", {
-        method: "POST",
-        body: { bvn: data.bvn, first_name: fn, last_name: ln },
-      });
-      return res.data ?? {};
-    };
-
-    let bvnData: any = null;
-    let usedFirst = firstName;
-    let usedLast = lastName;
-    let triedReverse = false;
-    try {
-      bvnData = await tryMatch(firstName, lastName);
-      const ok = bvnData.first_name === true && bvnData.last_name === true && bvnData.is_blacklisted !== true;
-      if (!ok && parts.length >= 2 && firstName.toLowerCase() !== lastName.toLowerCase()) {
-        triedReverse = true;
-        const rev = await tryMatch(lastName, firstName);
-        if (rev.first_name === true && rev.last_name === true && rev.is_blacklisted !== true) {
-          bvnData = rev;
-          usedFirst = lastName;
-          usedLast = firstName;
-        } else if (!(bvnData.first_name === true || bvnData.last_name === true)) {
-          bvnData = rev;
-        }
+      if (banksCache.data.length) {
+        const b = banksCache.data.find((x: any) => x.code === data.bankCode);
+        if (b) bankName = b.name;
       }
-    } catch (e: any) {
-      await supabaseAdmin.from("kyc_verifications").insert({
-        user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
-        first_name: firstName, last_name: lastName,
-        status: "failed", meta: { stage: "bvn_match", error: e?.message } as any,
-      } as any);
-      throw new Error(e?.message ?? "BVN verification failed (provider may require activation)");
-    }
+    } catch { /* noop */ }
 
-    const firstOk = bvnData.first_name === true;
-    const lastOk = bvnData.last_name === true;
-    const blacklisted = bvnData.is_blacklisted === true;
-    const matched = !blacklisted && firstOk && lastOk;
-    if (!matched) {
-      await supabaseAdmin.from("kyc_verifications").insert({
-        user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
-        first_name: usedFirst, last_name: usedLast,
-        status: "failed", meta: { stage: "bvn_name_mismatch", firstOk, lastOk, blacklisted, triedReverse, bvnData } as any,
-      } as any);
-      if (blacklisted) throw new Error("This BVN cannot be used for verification.");
-      throw new Error("The names don't match the BVN on file. Enter your name exactly as registered with your bank (first name first, then surname).");
-    }
-
-    // Canonicalise stored name to the order Paystack accepted
-    const canonicalFullName = `${usedFirst} ${usedLast}`;
-
-    // 3) Save bank account (best-effort) + mark verified
+    // Create a Paystack transfer recipient so withdrawals can actually pay out.
+    // Best-effort: if this fails, KYC still succeeds — user can add a bank later.
+    let recipientCode: string | null = null;
     try {
-      const banks = await paystack<{ data: Array<{ code: string; name: string }> }>("/bank", { query: { country: "nigeria" } });
-      const bank = banks.data.find((b) => b.code === data.bankCode);
       const recipient = await paystack<{ data: { recipient_code: string } }>("/transferrecipient", {
         method: "POST",
-        body: { type: "nuban", name: accountName, account_number: data.accountNumber, bank_code: data.bankCode, currency: "NGN" },
+        body: { type: "nuban", name: canonicalFullName, account_number: data.accountNumber, bank_code: data.bankCode, currency: "NGN" },
       });
-      await supabaseAdmin.from("bank_accounts").update({ is_default: false } as any).eq("user_id", context.userId);
-      await supabaseAdmin.from("bank_accounts").insert({
-        user_id: context.userId, bank_code: data.bankCode, bank_name: bank?.name ?? "",
-        account_number: data.accountNumber, account_name: accountName,
-        recipient_code: recipient.data.recipient_code, is_default: true,
-      } as any);
+      recipientCode = recipient.data.recipient_code;
     } catch (e: any) {
-      await logServerError({ source: "server", route: "verifyKycCombined", userId: context.userId, message: "bank save failed: " + (e?.message ?? "") });
+      await logServerError({ source: "server", route: "verifyKycCombined", userId: context.userId, message: "recipient create failed: " + (e?.message ?? "") });
     }
+
+    await supabaseAdmin.from("bank_accounts").update({ is_default: false } as any).eq("user_id", context.userId);
+    await supabaseAdmin.from("bank_accounts").insert({
+      user_id: context.userId, bank_code: data.bankCode, bank_name: bankName,
+      account_number: data.accountNumber, account_name: canonicalFullName,
+      recipient_code: recipientCode, is_default: true,
+    } as any);
+
 
     await supabaseAdmin.from("kyc_verifications").insert({
       user_id: context.userId, bvn_hash: bvnHash, bvn_last4: bvnLast4,
-      first_name: usedFirst, last_name: usedLast,
-      status: "verified", meta: { bvnData, accountName, triedReverse, canonicalFullName } as any,
+      first_name: firstName, last_name: lastName,
+      status: "verified", meta: { simulated: true, accountName: canonicalFullName } as any,
       verified_at: new Date().toISOString(),
     } as any);
     await supabaseAdmin.from("profiles").update({
@@ -534,3 +463,4 @@ export const verifyKycCombined = createServerFn({ method: "POST" })
 
     return { verified: true };
   });
+
