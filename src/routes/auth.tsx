@@ -24,7 +24,17 @@ function AuthPage() {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+  const [refCodeInput, setRefCodeInput] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Prefill referral code from cookie/localStorage
+  useEffect(() => {
+    try {
+      const m = document.cookie.match(/(?:^|; )esnaked_ref=([^;]+)/);
+      const stored = m ? decodeURIComponent(m[1]) : localStorage.getItem("esnaked_ref");
+      if (stored) setRefCodeInput(stored);
+    } catch {}
+  }, []);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
