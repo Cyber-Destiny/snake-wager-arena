@@ -37,6 +37,7 @@ import { Route as AuthenticatedPlayIdRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedMatchIdRouteImport } from './routes/_authenticated/match.$id'
 import { Route as AuthenticatedAffiliateDashboardRouteImport } from './routes/_authenticated/affiliate.dashboard'
 import { Route as AuthenticatedAdminAffiliatesRouteImport } from './routes/_authenticated/admin.affiliates'
+import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as ApiPublicHooksPaystackWebhookRouteImport } from './routes/api/public/hooks/paystack-webhook'
 import { Route as ApiPublicHooksHealthRouteImport } from './routes/api/public/hooks/health'
 import { Route as ApiPublicHooksClientErrorRouteImport } from './routes/api/public/hooks/client-error'
@@ -186,6 +187,12 @@ const AuthenticatedAdminAffiliatesRoute =
     path: '/affiliates',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const LovableEmailQueueProcessRoute =
+  LovableEmailQueueProcessRouteImport.update({
+    id: '/lovable/email/queue/process',
+    path: '/lovable/email/queue/process',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPaystackWebhookRoute =
   ApiPublicHooksPaystackWebhookRouteImport.update({
     id: '/api/public/hooks/paystack-webhook',
@@ -249,6 +256,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
   '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
   '/api/public/hooks/paystack-webhook': typeof ApiPublicHooksPaystackWebhookRoute
+  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -283,6 +291,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
   '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
   '/api/public/hooks/paystack-webhook': typeof ApiPublicHooksPaystackWebhookRoute
+  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -319,6 +328,7 @@ export interface FileRoutesById {
   '/api/public/hooks/client-error': typeof ApiPublicHooksClientErrorRoute
   '/api/public/hooks/health': typeof ApiPublicHooksHealthRoute
   '/api/public/hooks/paystack-webhook': typeof ApiPublicHooksPaystackWebhookRoute
+  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -355,6 +365,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/client-error'
     | '/api/public/hooks/health'
     | '/api/public/hooks/paystack-webhook'
+    | '/lovable/email/queue/process'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -389,6 +400,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/client-error'
     | '/api/public/hooks/health'
     | '/api/public/hooks/paystack-webhook'
+    | '/lovable/email/queue/process'
   id:
     | '__root__'
     | '/'
@@ -424,6 +436,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/client-error'
     | '/api/public/hooks/health'
     | '/api/public/hooks/paystack-webhook'
+    | '/lovable/email/queue/process'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -440,6 +453,7 @@ export interface RootRouteChildren {
   ApiPublicHooksClientErrorRoute: typeof ApiPublicHooksClientErrorRoute
   ApiPublicHooksHealthRoute: typeof ApiPublicHooksHealthRoute
   ApiPublicHooksPaystackWebhookRoute: typeof ApiPublicHooksPaystackWebhookRoute
+  LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -640,6 +654,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAffiliatesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/lovable/email/queue/process': {
+      id: '/lovable/email/queue/process'
+      path: '/lovable/email/queue/process'
+      fullPath: '/lovable/email/queue/process'
+      preLoaderRoute: typeof LovableEmailQueueProcessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/paystack-webhook': {
       id: '/api/public/hooks/paystack-webhook'
       path: '/api/public/hooks/paystack-webhook'
@@ -750,6 +771,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksClientErrorRoute: ApiPublicHooksClientErrorRoute,
   ApiPublicHooksHealthRoute: ApiPublicHooksHealthRoute,
   ApiPublicHooksPaystackWebhookRoute: ApiPublicHooksPaystackWebhookRoute,
+  LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
