@@ -52,6 +52,8 @@ function AuthPage() {
         if (error) throw error;
       } else if (mode === "signup") {
         const refCode = (() => {
+          const typed = refCodeInput.trim();
+          if (typed) return typed;
           try {
             const m = document.cookie.match(/(?:^|; )esnaked_ref=([^;]+)/);
             return m ? decodeURIComponent(m[1]) : localStorage.getItem("esnaked_ref") || undefined;
