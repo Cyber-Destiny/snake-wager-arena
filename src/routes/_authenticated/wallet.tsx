@@ -117,6 +117,21 @@ function WalletPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Escape closes the sheet, and the body stops scrolling behind it.
+  useEffect(() => {
+    if (!sheet) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSheet(null);
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [sheet]);
+
   const filtered = useMemo(() => {
     if (filter === "all") return state.transactions;
     return state.transactions.filter((t) => (filter === "in" ? t.amount > 0 : t.amount < 0));
@@ -145,6 +160,12 @@ function WalletPage() {
           toast.error("Add a bank account first");
           return;
         }
+        // Server is authoritative, but catching this here saves a round trip
+        // and a confusing failure on a money action.
+        if (a > state.user.walletBalance) {
+          toast.error(`You only have ₦${ngn(state.user.walletBalance)} available`);
+          return;
+        }
         await withdrawFn({ data: { amount: a, bankAccountId: defaultBank.id } });
         toast.success(`Withdrawal of ₦${ngn(a)} initiated`);
         qc.invalidateQueries({ queryKey: ["me"] });
@@ -162,38 +183,45 @@ function WalletPage() {
   return (
     <MobileFrame>
       <div className="space-y-6 px-5 py-6">
-        <section className="relative overflow-hidden rounded-2xl border border-primary/30 bg-card p-6">
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-secondary to-primary" />
-          <p className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">Wallet Balance</p>
-          {loading ? (
-            <div className="mt-3 h-12 w-40 animate-pulse rounded-lg bg-muted/40" />
-          ) : (
-            <p className="mt-2 text-display text-5xl font-black">
-              <span className="text-primary">₦</span>
-              {ngnFull(state.user.walletBalance)}
-            </p>
-          )}
-          <div className="mt-5 grid grid-cols-2 gap-2">
+        <section className="edge-glow relative overflow-hidden rounded-3xl border border-primary/25 bg-card p-6">
+          <div
+            aria-hidden
+            className="animate-glow-breathe pointer-events-none absolute -top-24 left-1/2 size-56 -translate-x-1/2 rounded-full bg-primary/20 blur-3xl"
+          />
+          <div className="relative">
+            <p className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">Wallet balance</p>
+            {loading ? (
+              <div className="mt-3 h-12 w-44 animate-pulse rounded-lg bg-muted/40" />
+            ) : (
+              <p className="text-display mt-2 text-[clamp(2.25rem,11vw,3.25rem)] font-black leading-none tabular-nums">
+                <span className="text-primary">₦</span>
+                {ngnFull(state.user.walletBalance)}
+              </p>
+            )}
+
+            <div className="mt-6 grid grid-cols-2 gap-2">
+              <button
+                onClick={() => setSheet("deposit")}
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold uppercase tracking-wider text-primary-foreground shadow-glow-primary"
+              >
+                <ArrowDownToLine className="size-4" /> Deposit
+              </button>
+              <button
+                onClick={() => setSheet("withdraw")}
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border bg-muted/30 text-sm font-bold uppercase tracking-wider"
+              >
+                <ArrowUpFromLine className="size-4" /> Withdraw
+              </button>
+            </div>
+
             <button
-              onClick={() => setSheet("deposit")}
-              className="flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold uppercase text-primary-foreground transition-transform active:scale-95"
+              onClick={() => runReconcile(true)}
+              disabled={checking}
+              className="mt-2.5 min-h-11 w-full rounded-lg border border-border bg-muted/20 text-mono text-[11px] uppercase tracking-wide text-muted-foreground"
             >
-              <ArrowDownToLine className="size-4" /> Deposit
-            </button>
-            <button
-              onClick={() => setSheet("withdraw")}
-              className="flex items-center justify-center gap-2 rounded-xl border border-border bg-muted/30 py-3 text-sm font-bold uppercase"
-            >
-              <ArrowUpFromLine className="size-4" /> Withdraw
+              {checking ? "Checking Paystack…" : "I've paid — check for transfer"}
             </button>
           </div>
-          <button
-            onClick={() => runReconcile(true)}
-            disabled={checking}
-            className="mt-3 w-full rounded-lg border border-border bg-muted/20 py-2 text-mono text-[11px] uppercase tracking-wide text-muted-foreground disabled:opacity-60"
-          >
-            {checking ? "Checking Paystack…" : "I've paid — check for transfer"}
-          </button>
         </section>
 
         <Link
@@ -240,16 +268,29 @@ function WalletPage() {
               : filtered.map((t) => (
                   <div
                     key={t.id}
-                    className="flex items-center justify-between rounded-xl border border-border bg-muted/20 p-4"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-muted/20 p-4"
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold capitalize">{t.type}</p>
-                      <p className="truncate text-mono text-[10px] text-muted-foreground">
-                        {t.note ?? "—"} • {t.status}
-                      </p>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={`grid size-9 shrink-0 place-items-center rounded-full ${
+                          t.amount >= 0 ? "bg-primary/12 text-primary" : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {t.amount >= 0 ? (
+                          <ArrowDownToLine className="size-4" />
+                        ) : (
+                          <ArrowUpFromLine className="size-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold capitalize">{t.type}</p>
+                        <p className="truncate text-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                          {t.note ?? "—"} · {t.status}
+                        </p>
+                      </div>
                     </div>
                     <span
-                      className={`shrink-0 text-mono text-sm font-bold ${
+                      className={`shrink-0 text-mono text-sm font-bold tabular-nums ${
                         t.amount >= 0 ? "text-primary" : "text-foreground"
                       }`}
                     >
@@ -268,13 +309,30 @@ function WalletPage() {
       </div>
 
       {sheet && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/70 backdrop-blur-md">
-          <div className="w-full max-w-[480px] rounded-t-3xl border-t border-border bg-card p-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] animate-slide-up">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-background/70 backdrop-blur-md"
+          onClick={() => setSheet(null)}
+          role="presentation"
+        >
+          <div
+            className="animate-slide-up w-full max-w-[520px] rounded-t-3xl border-t border-border bg-card p-6 pb-[max(env(safe-area-inset-bottom),1.5rem)]"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={sheet === "deposit" ? "Deposit funds" : "Withdraw funds"}
+          >
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border" aria-hidden />
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-display text-xl font-black capitalize">{sheet}</h2>
+              <div>
+                <h2 className="text-display text-xl font-black capitalize">{sheet}</h2>
+                <p className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                  Available ₦{ngn(state.user.walletBalance)}
+                </p>
+              </div>
               <button
                 onClick={() => setSheet(null)}
-                className="grid size-9 place-items-center rounded-full border border-border"
+                aria-label="Close"
+                className="grid size-10 place-items-center rounded-full border border-border"
               >
                 <X className="size-4" />
               </button>

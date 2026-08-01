@@ -1,7 +1,9 @@
-import { createFileRoute, useNavigate, redirect } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
+import { BrandMark } from "@/components/brand-mark";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
@@ -15,6 +17,13 @@ export const Route = createFileRoute("/auth")({
 });
 
 type Mode = "signin" | "signup" | "forgot" | "phone";
+
+const HEADINGS: Record<Mode, { title: string; sub: string }> = {
+  signin: { title: "Welcome back", sub: "Sign in to your wallet and duels." },
+  signup: { title: "Create account", sub: "Stake from ₦100. 18+ only." },
+  forgot: { title: "Reset password", sub: "We'll email you a reset link." },
+  phone: { title: "Phone sign-in", sub: "We'll text you a 6-digit code." },
+};
 
 function AuthPage() {
   const navigate = useNavigate();
@@ -57,7 +66,9 @@ function AuthPage() {
           try {
             const m = document.cookie.match(/(?:^|; )esnaked_ref=([^;]+)/);
             return m ? decodeURIComponent(m[1]) : localStorage.getItem("esnaked_ref") || undefined;
-          } catch { return undefined; }
+          } catch {
+            return undefined;
+          }
         })();
         const { error } = await supabase.auth.signUp({
           email,
@@ -77,8 +88,8 @@ function AuthPage() {
         toast.success("Password reset email sent.");
         setMode("signin");
       }
-    } catch (err: any) {
-      toast.error(err.message ?? "Auth failed");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Auth failed");
     } finally {
       setBusy(false);
     }
@@ -92,8 +103,8 @@ function AuthPage() {
       });
       if (result.error) throw result.error;
       // navigates automatically via onAuthStateChange when tokens arrive
-    } catch (err: any) {
-      toast.error(err.message ?? "Google sign-in failed");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Google sign-in failed");
       setBusy(false);
     }
   };
@@ -105,8 +116,10 @@ function AuthPage() {
       if (error) throw error;
       setOtpSent(true);
       toast.success("Code sent");
-    } catch (err: any) {
-      toast.error(err.message ?? "Could not send code. SMS provider may not be configured.");
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not send code. SMS provider may not be configured.",
+      );
     } finally {
       setBusy(false);
     }
@@ -117,142 +130,185 @@ function AuthPage() {
     try {
       const { error } = await supabase.auth.verifyOtp({ phone, token: otp, type: "sms" });
       if (error) throw error;
-    } catch (err: any) {
-      toast.error(err.message ?? "Invalid code");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Invalid code");
     } finally {
       setBusy(false);
     }
   };
 
+  const heading = HEADINGS[mode];
+
   return (
-    <div className="mx-auto flex min-h-screen max-w-[480px] flex-col bg-background px-5 py-10">
-      <div className="mb-8 text-center">
-        <p className="text-display text-4xl font-black">🐍 Esnaked</p>
-        <p className="mt-2 text-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-          {mode === "signup" ? "Create account" : mode === "forgot" ? "Reset password" : mode === "phone" ? "Phone sign-in" : "Sign in"}
-        </p>
+    <div className="grain relative flex min-h-[100dvh] flex-col overflow-hidden bg-background">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+        <div className="animate-aurora absolute -left-[30%] -top-[15%] size-[34rem] rounded-full bg-primary/12 blur-[120px]" />
+        <div
+          className="animate-aurora absolute -right-[25%] top-[20%] size-[30rem] rounded-full bg-secondary/14 blur-[120px]"
+          style={{ animationDelay: "-11s" }}
+        />
       </div>
 
-      {mode !== "phone" ? (
-        <form onSubmit={handleEmail} className="space-y-3">
-          <input
-            type="email"
-            required
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm outline-none focus:border-primary"
-          />
-          {mode !== "forgot" && (
+      <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col px-5 py-10">
+        <Link to="/" className="mx-auto mb-7 flex items-center gap-2.5">
+          <BrandMark className="size-11" />
+          <span className="text-display text-2xl font-black tracking-tight">Esnaked</span>
+        </Link>
+
+        <div className="mb-7 text-center">
+          <h1 className="text-display text-2xl font-black">{heading.title}</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">{heading.sub}</p>
+        </div>
+
+        {mode !== "phone" ? (
+          <form onSubmit={handleEmail} className="space-y-3">
             <input
-              type="password"
+              type="email"
               required
-              minLength={6}
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm outline-none focus:border-primary"
+              placeholder="Email"
+              aria-label="Email"
+              autoComplete="email"
+              inputMode="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="min-h-12 w-full px-4"
             />
-          )}
-          {mode === "signup" && (
-            <input
-              type="text"
-              placeholder="Promo / referral code (optional)"
-              value={refCodeInput}
-              onChange={(e) => setRefCodeInput(e.target.value.toUpperCase())}
-              maxLength={24}
-              className="w-full rounded-xl border border-border bg-muted/30 px-4 py-3 text-mono text-sm uppercase tracking-widest outline-none focus:border-primary"
-            />
-          )}
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-xl bg-primary py-3 text-sm font-bold uppercase tracking-wider text-primary-foreground disabled:opacity-50"
-          >
-            {busy ? "…" : mode === "signup" ? "Sign up" : mode === "forgot" ? "Send reset" : "Sign in"}
-          </button>
-        </form>
-      ) : (
-        <div className="space-y-3">
-          <input
-            type="tel"
-            placeholder="+234…"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            disabled={otpSent}
-            className="w-full rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm outline-none focus:border-primary disabled:opacity-60"
-          />
-          {!otpSent ? (
-            <button
-              onClick={handlePhoneSend}
-              disabled={busy || !phone}
-              className="w-full rounded-xl bg-primary py-3 text-sm font-bold uppercase tracking-wider text-primary-foreground disabled:opacity-50"
-            >
-              Send code
-            </button>
-          ) : (
-            <>
+            {mode !== "forgot" && (
+              <input
+                type="password"
+                required
+                minLength={6}
+                placeholder="Password"
+                aria-label="Password"
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="min-h-12 w-full px-4"
+              />
+            )}
+            {mode === "signup" && (
               <input
                 type="text"
-                inputMode="numeric"
-                placeholder="6-digit code"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                className="w-full rounded-xl border border-border bg-muted/30 px-4 py-3 text-mono text-base tracking-widest outline-none focus:border-primary"
+                placeholder="Promo / referral code (optional)"
+                aria-label="Referral code"
+                value={refCodeInput}
+                onChange={(e) => setRefCodeInput(e.target.value.toUpperCase())}
+                maxLength={24}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                className="min-h-12 w-full px-4 text-mono uppercase tracking-widest"
               />
+            )}
+            <button
+              type="submit"
+              disabled={busy}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold uppercase tracking-wider text-primary-foreground shadow-glow-primary"
+            >
+              {busy && <Loader2 className="size-4 animate-spin" />}
+              {mode === "signup" ? "Sign up" : mode === "forgot" ? "Send reset link" : "Sign in"}
+            </button>
+          </form>
+        ) : (
+          <div className="space-y-3">
+            <input
+              type="tel"
+              placeholder="+234…"
+              aria-label="Phone number"
+              autoComplete="tel"
+              inputMode="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              disabled={otpSent}
+              className="min-h-12 w-full px-4"
+            />
+            {!otpSent ? (
               <button
-                onClick={handlePhoneVerify}
-                disabled={busy || !otp}
-                className="w-full rounded-xl bg-primary py-3 text-sm font-bold uppercase tracking-wider text-primary-foreground disabled:opacity-50"
+                onClick={handlePhoneSend}
+                disabled={busy || !phone}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold uppercase tracking-wider text-primary-foreground"
               >
-                Verify & sign in
+                {busy && <Loader2 className="size-4 animate-spin" />}
+                Send code
+              </button>
+            ) : (
+              <>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  // Lets Android/iOS autofill the SMS code straight from the notification.
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder="6-digit code"
+                  aria-label="Verification code"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  className="min-h-12 w-full px-4 text-center text-mono text-lg tracking-[0.4em]"
+                />
+                <button
+                  onClick={handlePhoneVerify}
+                  disabled={busy || !otp}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold uppercase tracking-wider text-primary-foreground"
+                >
+                  {busy && <Loader2 className="size-4 animate-spin" />}
+                  Verify & sign in
+                </button>
+              </>
+            )}
+            <p className="text-center text-[10px] leading-relaxed text-muted-foreground">
+              Phone sign-in requires an SMS provider configured in backend auth settings.
+            </p>
+          </div>
+        )}
+
+        <div className="my-6 flex items-center gap-3">
+          <span className="h-px flex-1 bg-border" />
+          <span className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">or</span>
+          <span className="h-px flex-1 bg-border" />
+        </div>
+
+        <button
+          onClick={handleGoogle}
+          disabled={busy}
+          className="min-h-12 w-full rounded-xl border border-border bg-muted/30 text-sm font-bold"
+        >
+          Continue with Google
+        </button>
+
+        <button
+          onClick={() => {
+            setMode(mode === "phone" ? "signin" : "phone");
+            setOtpSent(false);
+          }}
+          className="mt-3 min-h-12 w-full rounded-xl border border-border bg-muted/30 text-sm font-bold"
+        >
+          {mode === "phone" ? "Use email instead" : "Use phone instead"}
+        </button>
+
+        <div className="mt-7 flex flex-col items-center gap-2.5 text-sm">
+          {mode === "signin" && (
+            <>
+              <button onClick={() => setMode("signup")} className="font-bold text-primary">
+                Create an account
+              </button>
+              <button onClick={() => setMode("forgot")} className="text-muted-foreground">
+                Forgot password?
               </button>
             </>
           )}
-          <p className="text-center text-[10px] text-muted-foreground">
-            Phone sign-in requires an SMS provider configured in backend auth settings.
-          </p>
-        </div>
-      )}
-
-      <div className="my-6 flex items-center gap-3">
-        <span className="h-px flex-1 bg-border" />
-        <span className="text-mono text-[10px] uppercase text-muted-foreground">or</span>
-        <span className="h-px flex-1 bg-border" />
-      </div>
-
-      <button
-        onClick={handleGoogle}
-        disabled={busy}
-        className="w-full rounded-xl border border-border bg-muted/30 py-3 text-sm font-bold disabled:opacity-50"
-      >
-        Continue with Google
-      </button>
-
-      <button
-        onClick={() => {
-          setMode(mode === "phone" ? "signin" : "phone");
-          setOtpSent(false);
-        }}
-        className="mt-3 w-full rounded-xl border border-border bg-muted/30 py-3 text-sm font-bold"
-      >
-        {mode === "phone" ? "Use email instead" : "Use phone instead"}
-      </button>
-
-      <div className="mt-6 flex flex-col items-center gap-2 text-xs text-muted-foreground">
-        {mode === "signin" && (
-          <>
-            <button onClick={() => setMode("signup")} className="text-primary">
-              Create an account
+          {(mode === "signup" || mode === "forgot") && (
+            <button onClick={() => setMode("signin")} className="font-bold text-primary">
+              Back to sign in
             </button>
-            <button onClick={() => setMode("forgot")}>Forgot password?</button>
-          </>
-        )}
-        {(mode === "signup" || mode === "forgot") && (
-          <button onClick={() => setMode("signin")} className="text-primary">
-            Back to sign in
-          </button>
-        )}
+          )}
+        </div>
+
+        <p className="mt-auto pt-8 text-center text-[11px] leading-relaxed text-muted-foreground">
+          18+ only · Play responsibly ·{" "}
+          <Link to="/terms" className="underline underline-offset-2">Terms</Link> ·{" "}
+          <Link to="/privacy" className="underline underline-offset-2">Privacy</Link>
+        </p>
       </div>
     </div>
   );
