@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { BrandMark } from "@/components/brand-mark";
+import { captureRefFromUrl, readRef } from "@/lib/affiliate-capture";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
@@ -36,13 +37,11 @@ function AuthPage() {
   const [refCodeInput, setRefCodeInput] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Prefill referral code from cookie/localStorage
+  // Prefill referral code captured earlier (possibly on another subdomain).
+  // Also re-capture here, so a link pointing straight at /auth?ref=CODE works.
   useEffect(() => {
-    try {
-      const m = document.cookie.match(/(?:^|; )esnaked_ref=([^;]+)/);
-      const stored = m ? decodeURIComponent(m[1]) : localStorage.getItem("esnaked_ref");
-      if (stored) setRefCodeInput(stored);
-    } catch {}
+    const stored = captureRefFromUrl() ?? readRef();
+    if (stored) setRefCodeInput(stored);
   }, []);
 
   useEffect(() => {
@@ -60,16 +59,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       } else if (mode === "signup") {
-        const refCode = (() => {
-          const typed = refCodeInput.trim();
-          if (typed) return typed;
-          try {
-            const m = document.cookie.match(/(?:^|; )esnaked_ref=([^;]+)/);
-            return m ? decodeURIComponent(m[1]) : localStorage.getItem("esnaked_ref") || undefined;
-          } catch {
-            return undefined;
-          }
-        })();
+        const refCode = refCodeInput.trim() || readRef();
         const { error } = await supabase.auth.signUp({
           email,
           password,

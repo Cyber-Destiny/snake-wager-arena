@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { TrendingUp, Users, Coins, Share2, ArrowRight, Shield } from "lucide-react";
+import { captureRefFromUrl } from "@/lib/affiliate-capture";
 
 export const Route = createFileRoute("/affiliate")({
   ssr: false,
@@ -16,21 +17,10 @@ export const Route = createFileRoute("/affiliate")({
 });
 
 function AffiliateLanding() {
-  // Capture ?ref=CODE on page load (covers /affiliate?ref=…) so creators can share this page.
+  // Capture ?ref=CODE so creators can share this page directly. The cookie is
+  // written on the apex domain, so it survives the hop to esnaked.com/auth.
   useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const ref = params.get("ref");
-      if (ref) {
-        document.cookie = `esnaked_ref=${encodeURIComponent(ref)}; path=/; max-age=${60 * 60 * 24 * 90}; samesite=lax`;
-        localStorage.setItem("esnaked_ref", ref);
-        fetch("/api/public/hooks/affiliate-click", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ code: ref, referer: document.referrer || undefined }),
-        }).catch(() => {});
-      }
-    } catch {}
+    captureRefFromUrl();
   }, []);
 
   return (

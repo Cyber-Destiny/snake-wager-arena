@@ -19,7 +19,9 @@ function rateOk(ip: string): boolean {
 }
 
 const Body = z.object({
-  code: z.string().min(2).max(40).regex(/^[a-zA-Z0-9_]+$/),
+  // Hyphens are permitted: rejecting them silently dropped clicks for any
+  // affiliate whose code contained one.
+  code: z.string().min(2).max(40).regex(/^[a-zA-Z0-9_-]+$/),
   referer: z.string().max(500).optional(),
 });
 

@@ -4,6 +4,7 @@ import { Shield, Trophy, Zap, Mic, Lock, Gavel, ArrowRight, Check } from "lucide
 import { supabase } from "@/integrations/supabase/client";
 import { SnakeCanvas } from "@/components/snake-canvas";
 import { BrandMark } from "@/components/brand-mark";
+import { captureRefFromUrl } from "@/lib/affiliate-capture";
 import { useReveal, useCountUp } from "@/hooks/use-reveal";
 import { MATCH_SECONDS, GRID, TICK_MS } from "@/lib/snake-engine";
 
@@ -30,21 +31,10 @@ function Landing() {
   const pageRef = useReveal<HTMLDivElement>();
   const [scrolled, setScrolled] = useState(false);
 
-  // Affiliate attribution — unchanged behaviour, just relocated.
+  // Affiliate attribution. See lib/affiliate-capture — the cookie must be
+  // written on the apex domain or referrals from partner.esnaked.com are lost.
   useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const ref = params.get("ref");
-      if (ref && /^[a-zA-Z0-9_]{2,40}$/.test(ref)) {
-        document.cookie = `esnaked_ref=${encodeURIComponent(ref)}; path=/; max-age=${60 * 60 * 24 * 90}; samesite=lax`;
-        localStorage.setItem("esnaked_ref", ref);
-        fetch("/api/public/hooks/affiliate-click", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ code: ref, referer: document.referrer || undefined }),
-        }).catch(() => {});
-      }
-    } catch {}
+    captureRefFromUrl();
   }, []);
 
   useEffect(() => {
