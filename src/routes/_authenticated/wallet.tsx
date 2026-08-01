@@ -17,7 +17,10 @@ import {
 
 export const Route = createFileRoute("/_authenticated/wallet")({
   head: () => ({ meta: [{ title: "Wallet — Esnaked" }] }),
-  validateSearch: (search: Record<string, unknown>) => ({
+  // Both params only ever arrive on the Paystack redirect, so they must be
+  // declared optional — otherwise every internal Link to /wallet is forced to
+  // pass a `search` prop.
+  validateSearch: (search: Record<string, unknown>): { reference?: string; trxref?: string } => ({
     reference: typeof search.reference === "string" ? search.reference : undefined,
     trxref: typeof search.trxref === "string" ? search.trxref : undefined,
   }),

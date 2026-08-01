@@ -148,3 +148,148 @@
 @utility animate-pulse-neon {
   animation: pulse-neon 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
+
+/* ---------------------------------------------------------------------------
+ * Landing page motion system.
+ * Scroll reveals are driven by an IntersectionObserver that flips `.is-visible`;
+ * everything else is pure CSS so the marketing page ships no extra JS payload.
+ * Every animation is disabled under prefers-reduced-motion at the bottom.
+ * ------------------------------------------------------------------------ */
+
+@keyframes aurora-drift {
+  0%   { transform: translate3d(-8%, -4%, 0) scale(1); }
+  33%  { transform: translate3d(6%, 5%, 0) scale(1.12); }
+  66%  { transform: translate3d(-4%, 8%, 0) scale(0.95); }
+  100% { transform: translate3d(-8%, -4%, 0) scale(1); }
+}
+
+@keyframes marquee-x {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+@keyframes shimmer-x {
+  from { background-position: -180% 0; }
+  to   { background-position: 180% 0; }
+}
+
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-9px); }
+}
+
+@keyframes glow-breathe {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 0.9; }
+}
+
+@keyframes scan-y {
+  0%   { transform: translateY(-100%); opacity: 0; }
+  12%  { opacity: 1; }
+  88%  { opacity: 1; }
+  100% { transform: translateY(2200%); opacity: 0; }
+}
+
+@utility animate-aurora {
+  animation: aurora-drift 26s ease-in-out infinite;
+}
+
+@utility animate-float {
+  animation: float-y 6s ease-in-out infinite;
+}
+
+@utility animate-glow-breathe {
+  animation: glow-breathe 3.4s ease-in-out infinite;
+}
+
+@utility animate-scan {
+  animation: scan-y 4.5s linear infinite;
+}
+
+/* Edge-to-edge scrolling strip. Track holds the content twice. */
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-x 42s linear infinite;
+}
+.marquee-mask {
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+}
+
+/* Scroll reveal — opt in with `reveal`, staggered via --d. */
+.reveal {
+  opacity: 0;
+  transform: translateY(26px);
+  transition:
+    opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--d, 0ms);
+  will-change: opacity, transform;
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Text that catches a slow highlight sweep. */
+.text-shimmer {
+  background: linear-gradient(
+    100deg,
+    var(--foreground) 30%,
+    var(--primary) 48%,
+    var(--foreground) 66%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer-x 7s linear infinite;
+}
+
+/* Film grain over the hero so large flat darks don't band. */
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Hairline gradient border used on the premium cards. */
+.edge-glow {
+  position: relative;
+}
+.edge-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(140deg, var(--primary) 0%, transparent 38%, transparent 62%, var(--secondary) 100%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track,
+  .text-shimmer,
+  .animate-aurora,
+  .animate-float,
+  .animate-glow-breathe,
+  .animate-scan,
+  .animate-pulse-neon {
+    animation: none !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
