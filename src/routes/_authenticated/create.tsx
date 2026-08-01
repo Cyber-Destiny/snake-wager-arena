@@ -1,9 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
-import { ArrowLeft, Lock, Globe2, Share2 } from "lucide-react";
-import { Link } from "@tanstack/react-router";
+import { Lock, Globe2, Share2, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { MobileFrame, SectionLabel } from "@/components/shell";
+import { PageHeader, Panel, Btn } from "@/components/ui-kit";
 import { useStore } from "@/lib/store";
 import { ngn, prizePool, SERVICE_FEE } from "@/lib/format";
 
@@ -24,53 +25,64 @@ function CreatePage() {
   const [stake, setStake] = useState<number>(search.stake ?? 500);
   const [custom, setCustom] = useState<string>("");
   const [visibility, setVisibility] = useState<"public" | "private">("public");
+  const [busy, setBusy] = useState(false);
 
   const finalStake = custom ? Math.max(50, Math.min(1000000, Number(custom) || 0)) : stake;
   const insufficient = finalStake > state.user.walletBalance;
+  const tooSmall = finalStake < 50;
+  const blocked = insufficient || tooSmall || busy;
 
-  const [busy, setBusy] = useState(false);
   const onCreate = async () => {
-    if (insufficient || finalStake < 50 || busy) return;
+    if (blocked) return;
     setBusy(true);
     try {
       const m = await createMatch(finalStake, visibility);
       navigate({ to: "/match/$id", params: { id: m.id } });
-    } catch (e: any) {
-      alert(e?.message ?? "Could not create duel");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Could not create duel");
       setBusy(false);
     }
   };
 
   return (
     <MobileFrame withNav={false}>
-      <div className="space-y-6 px-5 py-4">
-        <div className="flex items-center gap-3">
-          <Link to="/home" className="grid size-10 place-items-center rounded-full border border-border">
-            <ArrowLeft className="size-4" />
-          </Link>
-          <h1 className="text-display text-2xl font-black">Create Duel</h1>
-        </div>
+      <div className="space-y-7 px-4 py-4">
+        <PageHeader title="Create duel" subtitle="Set your stake — your opponent matches it." backTo="/home" />
 
         <section>
-          <SectionLabel>Stake Amount</SectionLabel>
+          <SectionLabel
+            right={
+              <span className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                Balance ₦{ngn(state.user.walletBalance)}
+              </span>
+            }
+          >
+            Stake amount
+          </SectionLabel>
+
           <div className="grid grid-cols-4 gap-2">
-            {tiers.map((t) => (
-              <button
-                key={t}
-                onClick={() => {
-                  setStake(t);
-                  setCustom("");
-                }}
-                className={`rounded-xl border py-3 text-mono text-sm transition-colors ${
-                  finalStake === t && !custom
-                    ? "border-primary bg-primary/10 text-primary shadow-[0_0_15px_rgba(50,255,126,0.15)]"
-                    : "border-border bg-muted/30"
-                }`}
-              >
-                ₦{t >= 1000 ? `${t / 1000}K` : t}
-              </button>
-            ))}
+            {tiers.map((t) => {
+              const active = finalStake === t && !custom;
+              return (
+                <button
+                  key={t}
+                  onClick={() => {
+                    setStake(t);
+                    setCustom("");
+                  }}
+                  aria-pressed={active}
+                  className={`min-h-12 rounded-xl border text-mono text-sm font-bold ${
+                    active
+                      ? "border-primary bg-primary/10 text-primary shadow-glow-primary"
+                      : "border-border bg-muted/25"
+                  }`}
+                >
+                  ₦{t >= 1000 ? `${t / 1000}K` : t}
+                </button>
+              );
+            })}
           </div>
+
           <div className="mt-3 flex items-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 px-4">
             <span className="text-mono text-sm text-muted-foreground">₦</span>
             <input
@@ -79,7 +91,8 @@ function CreatePage() {
               placeholder="Custom amount"
               value={custom}
               onChange={(e) => setCustom(e.target.value)}
-              className="w-full bg-transparent py-3 text-mono text-sm outline-none placeholder:text-muted-foreground"
+              aria-label="Custom stake amount"
+              className="w-full border-0 bg-transparent py-3.5 text-mono shadow-none outline-none focus:shadow-none"
             />
           </div>
         </section>
@@ -87,61 +100,102 @@ function CreatePage() {
         <section>
           <SectionLabel>Visibility</SectionLabel>
           <div className="grid grid-cols-2 gap-2">
-            <button
+            <VisBtn
+              active={visibility === "public"}
               onClick={() => setVisibility("public")}
-              className={`flex items-center gap-2 rounded-xl border p-4 text-left ${visibility === "public" ? "border-primary bg-primary/10" : "border-border bg-muted/30"}`}
-            >
-              <Globe2 className="size-5" />
-              <div>
-                <p className="text-sm font-bold">Public</p>
-                <p className="text-[10px] text-muted-foreground">Anyone can join</p>
-              </div>
-            </button>
-            <button
+              icon={<Globe2 className="size-5" />}
+              title="Public"
+              body="Anyone can join"
+            />
+            <VisBtn
+              active={visibility === "private"}
               onClick={() => setVisibility("private")}
-              className={`flex items-center gap-2 rounded-xl border p-4 text-left ${visibility === "private" ? "border-primary bg-primary/10" : "border-border bg-muted/30"}`}
-            >
-              <Lock className="size-5" />
-              <div>
-                <p className="text-sm font-bold">Invite Only</p>
-                <p className="text-[10px] text-muted-foreground">Share link</p>
-              </div>
-            </button>
+              icon={<Lock className="size-5" />}
+              title="Invite only"
+              body="Share a link"
+            />
           </div>
         </section>
 
-        <section className="rounded-2xl border border-border bg-card p-5">
-          <p className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">Prize Breakdown</p>
-          <div className="mt-3 space-y-2 text-sm">
+        <Panel glow className="p-5">
+          <p className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">Prize breakdown</p>
+          <div className="mt-3.5 space-y-2.5 text-sm">
             <Row label="Your stake" value={`₦${ngn(finalStake)}`} />
             <Row label="Opponent stake" value={`₦${ngn(finalStake)}`} />
-            <Row label={`Platform fee (${Math.round(SERVICE_FEE * 100)}%)`} value={`−₦${ngn(finalStake * 2 * SERVICE_FEE)}`} muted />
-            <div className="my-2 border-t border-border" />
+            <Row
+              label={`Platform fee (${Math.round(SERVICE_FEE * 100)}%)`}
+              value={`−₦${ngn(finalStake * 2 * SERVICE_FEE)}`}
+              muted
+            />
+            <div className="my-1 border-t border-border" />
             <Row label="Winner takes" value={`₦${ngn(prizePool(finalStake))}`} accent />
           </div>
+
           {insufficient && (
-            <p className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
-              Insufficient balance. Top up wallet.
+            <p role="alert" className="mt-4 rounded-lg bg-danger/10 px-3 py-2.5 text-xs text-danger">
+              Insufficient balance — top up your wallet to stake this much.
             </p>
           )}
-          <button
-            onClick={onCreate}
-            disabled={insufficient || finalStake < 50}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-4 text-base font-bold uppercase tracking-wider text-primary-foreground disabled:opacity-40"
-          >
-            <Share2 className="size-4" /> Create Duel
-          </button>
-        </section>
+          {tooSmall && !insufficient && (
+            <p role="alert" className="mt-4 rounded-lg bg-danger/10 px-3 py-2.5 text-xs text-danger">
+              Minimum stake is ₦50.
+            </p>
+          )}
+
+          <Btn full disabled={blocked} onClick={onCreate} className="mt-5">
+            {busy ? (
+              <>
+                <Loader2 className="size-4 animate-spin" /> Creating…
+              </>
+            ) : (
+              <>
+                <Share2 className="size-4" /> Create duel
+              </>
+            )}
+          </Btn>
+        </Panel>
       </div>
     </MobileFrame>
   );
 }
 
+function VisBtn({
+  active,
+  onClick,
+  icon,
+  title,
+  body,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  title: string;
+  body: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex items-center gap-2.5 rounded-xl border p-4 text-left ${
+        active ? "border-primary bg-primary/10 text-primary" : "border-border bg-muted/25"
+      }`}
+    >
+      <span className="shrink-0">{icon}</span>
+      <span className="min-w-0">
+        <span className="block text-sm font-bold text-foreground">{title}</span>
+        <span className="block truncate text-[10px] text-muted-foreground">{body}</span>
+      </span>
+    </button>
+  );
+}
+
 function Row({ label, value, muted, accent }: { label: string; value: string; muted?: boolean; accent?: boolean }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-3">
       <span className={muted ? "text-muted-foreground" : "text-foreground/80"}>{label}</span>
-      <span className={`text-mono ${accent ? "text-display text-lg text-primary" : "text-sm"}`}>{value}</span>
+      <span className={`text-mono tabular-nums ${accent ? "text-display text-lg font-black text-naira" : "text-sm"}`}>
+        {value}
+      </span>
     </div>
   );
 }

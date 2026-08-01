@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Crown, Flame } from "lucide-react";
+import { Crown, Flame, Trophy } from "lucide-react";
 import { MobileFrame, SectionLabel } from "@/components/shell";
 import { AvatarMark } from "@/components/avatar-mark";
+import { PageHeader, EmptyState } from "@/components/ui-kit";
 import { useStore } from "@/lib/store";
 import { ngn } from "@/lib/format";
 
@@ -18,58 +19,86 @@ function LeaderboardPage() {
 
   return (
     <MobileFrame>
-      <div className="space-y-6 px-5 py-6">
-        <div>
-          <h1 className="text-display text-3xl font-black">Leaderboard</h1>
-          <p className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">All time winnings</p>
-        </div>
+      <div className="space-y-7 px-4 py-5">
+        <PageHeader title="Leaderboard" subtitle="All-time winnings across every duel." />
 
-        {/* Podium */}
-        <section className="flex items-end justify-center gap-3">
-          {[top3[1], top3[0], top3[2]].map((p, i) => {
-            if (!p) return <div key={i} className="w-1/4" />;
-            const rank = i === 0 ? 2 : i === 1 ? 1 : 3;
-            const h = rank === 1 ? "h-32" : rank === 2 ? "h-24" : "h-20";
-            return (
-              <div key={p.id} className="flex flex-1 flex-col items-center">
-                {rank === 1 && <Crown className="mb-1 size-5 text-naira" />}
-                <AvatarMark seed={p.avatarSeed} size={rank === 1 ? 64 : 48} />
-                <p className="mt-2 truncate text-xs font-bold">{p.username}</p>
-                <p className="text-mono text-[10px] text-primary">₦{ngn(p.totalWinnings)}</p>
-                <div className={`mt-2 w-full rounded-t-lg ${h} ${rank === 1 ? "bg-primary/20" : "bg-muted"} grid place-items-center text-display text-xl font-black`}>
-                  {rank}
-                </div>
-              </div>
-            );
-          })}
-        </section>
-
-        <section>
-          <SectionLabel>Rankings</SectionLabel>
-          <div className="space-y-2">
-            {rest.map((p, i) => {
-              const isMe = p.id === state.user.id;
-              return (
-                <div
-                  key={p.id}
-                  className={`flex items-center gap-3 rounded-xl border p-3 ${isMe ? "border-primary bg-primary/10" : "border-border bg-muted/20"}`}
-                >
-                  <span className="w-6 text-center text-mono text-sm text-muted-foreground">{i + 4}</span>
-                  <AvatarMark seed={p.avatarSeed} size={36} />
-                  <div className="flex-1">
-                    <p className="text-sm font-bold">
-                      {p.username} {isMe && <span className="text-primary">(You)</span>}
-                    </p>
-                    <p className="text-mono text-[10px] text-muted-foreground">
-                      {p.wins} wins • <Flame className="inline size-2.5 text-naira" /> {p.winStreak} streak
-                    </p>
+        {ranked.length === 0 ? (
+          <EmptyState
+            icon={<Trophy className="size-7" />}
+            title="No rankings yet"
+            body="Win a duel and you'll be the first name on the board."
+          />
+        ) : (
+          <>
+            {/* Podium — 2nd, 1st, 3rd so the winner sits centre and tallest. */}
+            <section className="flex items-end justify-center gap-2.5">
+              {[top3[1], top3[0], top3[2]].map((p, i) => {
+                if (!p) return <div key={i} className="flex-1" />;
+                const rank = i === 0 ? 2 : i === 1 ? 1 : 3;
+                const h = rank === 1 ? "h-28" : rank === 2 ? "h-20" : "h-16";
+                const first = rank === 1;
+                return (
+                  <div key={p.id} className="flex min-w-0 flex-1 flex-col items-center">
+                    {first && <Crown className="mb-1 size-5 text-naira" />}
+                    <div className={first ? "rounded-2xl ring-2 ring-naira/50" : ""}>
+                      <AvatarMark seed={p.avatarSeed} size={first ? 60 : 44} className="rounded-2xl" />
+                    </div>
+                    <p className="mt-2 w-full truncate px-1 text-center text-xs font-bold">{p.username}</p>
+                    <p className="text-mono text-[10px] tabular-nums text-naira">₦{ngn(p.totalWinnings)}</p>
+                    <div
+                      className={`mt-2 grid w-full place-items-center rounded-t-xl ${h} text-display text-xl font-black ${
+                        first
+                          ? "bg-gradient-to-t from-primary/5 to-primary/25 text-primary"
+                          : "bg-muted/60 text-muted-foreground"
+                      }`}
+                    >
+                      {rank}
+                    </div>
                   </div>
-                  <span className="text-mono text-sm font-bold text-primary">₦{ngn(p.totalWinnings)}</span>
+                );
+              })}
+            </section>
+
+            {rest.length > 0 && (
+              <section>
+                <SectionLabel>Rankings</SectionLabel>
+                <div className="space-y-2">
+                  {rest.map((p, i) => {
+                    const isMe = p.id === state.user.id;
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex items-center gap-3 rounded-2xl border p-3 ${
+                          isMe ? "border-primary bg-primary/10" : "border-border bg-muted/20"
+                        }`}
+                      >
+                        <span className="w-6 shrink-0 text-center text-mono text-sm tabular-nums text-muted-foreground">
+                          {i + 4}
+                        </span>
+                        <AvatarMark seed={p.avatarSeed} size={38} className="shrink-0 rounded-xl" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold">
+                            {p.username}
+                            {isMe && <span className="ml-1 text-primary">(You)</span>}
+                          </p>
+                          <p className="flex items-center gap-1 text-mono text-[10px] text-muted-foreground">
+                            {p.wins} wins
+                            <span className="text-muted-foreground/40">·</span>
+                            <Flame className="size-2.5 text-naira" />
+                            {p.winStreak} streak
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-mono text-sm font-bold tabular-nums text-naira">
+                          ₦{ngn(p.totalWinnings)}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
-        </section>
+              </section>
+            )}
+          </>
+        )}
       </div>
     </MobileFrame>
   );

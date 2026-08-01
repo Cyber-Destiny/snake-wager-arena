@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Mic, Users, Plus, Zap } from "lucide-react";
+import { Mic, Users, Plus, Zap, ArrowRight } from "lucide-react";
 import { MobileFrame, SectionLabel } from "@/components/shell";
 import { AvatarMark } from "@/components/avatar-mark";
 import { useStore } from "@/lib/store";
@@ -25,7 +25,9 @@ function Lobby() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>("open");
 
-  const featured = state.matches.find((m) => m.stake >= 1000 && m.status === "open") ?? state.matches.find((m) => m.status === "open");
+  const featured =
+    state.matches.find((m) => m.stake >= 1000 && m.status === "open") ??
+    state.matches.find((m) => m.status === "open");
 
   const visibleMatches = state.matches.filter((m) => {
     if (filter === "open") return m.status === "open" && m.visibility === "public";
@@ -35,70 +37,77 @@ function Lobby() {
 
   return (
     <MobileFrame>
-      <div className="space-y-8 px-5 py-6">
-        {/* Practice mode entry */}
+      <div className="space-y-7 px-4 py-5">
+        {/* Practice */}
         <Link
           to="/practice"
-          className="flex items-center justify-between rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 transition hover:bg-primary/10"
+          className="flex items-center justify-between rounded-2xl border border-primary/25 bg-primary/[0.06] px-4 py-3.5 transition-transform active:scale-[0.98]"
         >
           <div className="flex items-center gap-3">
-            <div className="grid size-9 place-items-center rounded-xl bg-primary/15 text-primary">
+            <span className="grid size-10 place-items-center rounded-xl bg-primary/15 text-primary">
               <Zap className="size-4" />
-            </div>
+            </span>
             <div>
-              <p className="text-sm font-bold">Practice (Free)</p>
-              <p className="text-mono text-[10px] uppercase text-muted-foreground">
-                Warm up vs a bot • No stakes
+              <p className="text-sm font-bold">Practice — free</p>
+              <p className="text-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                Warm up · no stakes
               </p>
             </div>
           </div>
-          <span className="text-mono text-xs text-primary">PLAY →</span>
+          <ArrowRight className="size-4 text-primary" />
         </Link>
 
-        {/* Featured Duel */}
+        {/* Featured duel */}
         {featured && (
           <section className="animate-slide-up">
-            <div className="relative overflow-hidden rounded-2xl border border-secondary/30 bg-card shadow-[var(--shadow-glow-secondary)]">
-              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-secondary via-primary to-secondary" />
-              <div className="p-5">
+            <div className="edge-glow relative overflow-hidden rounded-3xl border border-secondary/25 bg-card">
+              <div
+                aria-hidden
+                className="animate-glow-breathe pointer-events-none absolute -top-16 left-1/2 size-52 -translate-x-1/2 rounded-full bg-secondary/25 blur-3xl"
+              />
+              <div className="relative p-5">
                 <div className="mb-6 flex items-center justify-between">
-                  <span className="rounded border border-secondary/30 bg-secondary/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-secondary">
-                    Featured Pool
+                  <span className="rounded-md border border-secondary/30 bg-secondary/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-secondary">
+                    Featured pool
                   </span>
-                  <div className="flex items-center gap-2">
-                    <span className="size-2 animate-pulse rounded-full bg-danger" />
-                    <span className="text-mono text-xs">LIVE LOBBY</span>
-                  </div>
+                  <span className="flex items-center gap-1.5 text-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                    <span className="size-1.5 animate-pulse rounded-full bg-danger" />
+                    Live lobby
+                  </span>
                 </div>
-                <div className="flex items-center justify-around gap-4">
+
+                <div className="flex items-center justify-around gap-3">
                   <div className="text-center">
-                    <div className="mb-2 rotate-[-4deg] rounded-2xl border-2 border-primary/40 bg-muted p-1">
+                    <div className="mb-2 rotate-[-4deg] rounded-2xl border-2 border-primary/40 bg-muted p-1 shadow-[var(--shadow-glow-primary)]">
                       <AvatarMark seed={featured.hostAvatarSeed} size={56} className="rounded-xl" />
                     </div>
-                    <p className="text-xs font-bold">{featured.hostName}</p>
+                    <p className="truncate text-xs font-bold">{featured.hostName}</p>
                   </div>
-                  <div className="flex flex-col items-center">
-                    <span className="text-display text-2xl italic text-muted-foreground">VS</span>
-                    <div className="mt-1 flex gap-1">
-                      <span className="size-1.5 rounded-full bg-primary" />
-                      <span className="size-1.5 rounded-full bg-primary" />
-                    </div>
+
+                  <div className="flex flex-col items-center gap-1.5">
+                    <span className="text-display text-2xl font-black italic text-muted-foreground">VS</span>
+                    <span className="flex gap-1">
+                      <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+                      <span className="size-1.5 animate-pulse rounded-full bg-primary [animation-delay:200ms]" />
+                    </span>
                   </div>
+
                   <div className="text-center">
-                    <div className="mb-2 grid size-[64px] rotate-[4deg] place-items-center rounded-2xl border-2 border-dashed border-border bg-muted/40 p-1 text-muted-foreground">
+                    <div className="mb-2 grid size-16 rotate-[4deg] place-items-center rounded-2xl border-2 border-dashed border-border bg-muted/30 text-muted-foreground">
                       <Users className="size-5" />
                     </div>
-                    <p className="text-xs font-bold text-muted-foreground">OPEN SLOT</p>
+                    <p className="text-xs font-bold text-muted-foreground">Open slot</p>
                   </div>
                 </div>
-                <div className="mt-8 flex items-center justify-between border-t border-white/5 pt-4">
+
+                <div className="mt-7 flex items-center justify-between gap-3 border-t border-border pt-4">
                   <div>
-                    <p className="text-mono text-[10px] uppercase tracking-tighter text-muted-foreground">Prize Pool</p>
-                    <p className="text-display text-xl text-primary">₦{ngn(prizePool(featured.stake))}</p>
+                    <p className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">Prize pool</p>
+                    <p className="text-display text-2xl font-black text-naira">₦{ngn(prizePool(featured.stake))}</p>
                   </div>
                   <button
                     onClick={() => navigate({ to: "/join", search: { code: featured.id } })}
-                    className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold uppercase tracking-wider text-primary-foreground transition-transform active:scale-95"
+                    className="shrink-0 rounded-xl bg-primary px-5 py-3 text-sm font-bold uppercase tracking-wider text-primary-foreground shadow-glow-primary transition-transform active:scale-95"
                   >
                     Join ₦{ngn(featured.stake)}
                   </button>
@@ -108,10 +117,16 @@ function Lobby() {
           </section>
         )}
 
-        {/* Stake Tiers */}
-        <section className="animate-slide-up">
-          <SectionLabel right={<Link to="/create" className="text-mono text-[10px] text-primary">Custom →</Link>}>
-            Quick Stake
+        {/* Quick stake */}
+        <section>
+          <SectionLabel
+            right={
+              <Link to="/create" className="text-mono text-[10px] uppercase tracking-widest text-primary">
+                Custom →
+              </Link>
+            }
+          >
+            Quick stake
           </SectionLabel>
           <div className="grid grid-cols-4 gap-2">
             {stakeTiers.map((t) => (
@@ -119,7 +134,7 @@ function Lobby() {
                 key={t}
                 to="/create"
                 search={{ stake: t }}
-                className="rounded-xl border border-border bg-muted/30 py-3 text-center text-mono text-sm transition-colors hover:border-primary/50"
+                className="rounded-xl border border-border bg-muted/25 py-3.5 text-center text-mono text-sm font-bold transition-all active:scale-95 active:border-primary/50 active:bg-primary/10"
               >
                 ₦{t >= 1000 ? `${t / 1000}K` : t}
               </Link>
@@ -129,63 +144,92 @@ function Lobby() {
 
         {/* Quick actions */}
         <section className="grid grid-cols-2 gap-3">
-          <Link to="/create" className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4">
-            <Plus className="size-5 text-primary" />
-            <div>
+          <Link
+            to="/create"
+            className="flex items-center gap-3 rounded-2xl border border-primary/25 bg-primary/[0.08] p-4 transition-transform active:scale-[0.97]"
+          >
+            <Plus className="size-5 shrink-0 text-primary" />
+            <div className="min-w-0">
               <p className="text-sm font-bold">Create</p>
-              <p className="text-[10px] text-muted-foreground">Host a duel</p>
+              <p className="truncate text-[10px] text-muted-foreground">Host a duel</p>
             </div>
           </Link>
-          <Link to="/join" className="flex items-center gap-3 rounded-2xl border border-border bg-muted/30 p-4">
-            <Zap className="size-5 text-secondary" />
-            <div>
-              <p className="text-sm font-bold">Join Code</p>
-              <p className="text-[10px] text-muted-foreground">Use invite</p>
+          <Link
+            to="/join"
+            className="flex items-center gap-3 rounded-2xl border border-border bg-muted/25 p-4 transition-transform active:scale-[0.97]"
+          >
+            <Zap className="size-5 shrink-0 text-secondary" />
+            <div className="min-w-0">
+              <p className="text-sm font-bold">Join code</p>
+              <p className="truncate text-[10px] text-muted-foreground">Use invite</p>
             </div>
           </Link>
         </section>
 
-        {/* Filter pills */}
-        <section className="animate-slide-up">
-          <SectionLabel right={<span className="text-mono text-[10px] text-primary">{visibleMatches.length}</span>}>
+        {/* Matches */}
+        <section>
+          <SectionLabel
+            right={
+              <span className="text-mono text-[10px] tabular-nums text-primary">{visibleMatches.length}</span>
+            }
+          >
             Matches
           </SectionLabel>
+
           <div className="mb-3 flex gap-2">
             {(["open", "live", "mine"] as Filter[]).map((f) => (
               <button
                 key={f}
                 onClick={() => setFilter(f)}
-                className={`rounded-full px-3 py-1.5 text-mono text-[10px] uppercase tracking-widest transition-colors ${
+                aria-pressed={filter === f}
+                className={`rounded-full px-3.5 py-2 text-mono text-[10px] uppercase tracking-widest transition-all active:scale-95 ${
                   filter === f
-                    ? "bg-primary text-primary-foreground"
-                    : "border border-border bg-muted/30 text-muted-foreground hover:text-foreground"
+                    ? "bg-primary font-bold text-primary-foreground"
+                    : "border border-border bg-muted/25 text-muted-foreground"
                 }`}
               >
                 {f}
               </button>
             ))}
           </div>
-          <div className="space-y-3">
+
+          <div className="space-y-2.5">
             {loading && state.matches.length === 0
               ? Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="h-[72px] animate-pulse rounded-xl border border-border bg-muted/10" />
+                  <div key={i} className="h-[76px] animate-pulse rounded-2xl border border-border bg-muted/10" />
                 ))
               : visibleMatches.map((m) => (
-                  <MatchRow key={m.id} m={m} youId={state.user.id} onClick={() => {
-                    if (m.hostId === state.user.id || m.opponentId === state.user.id) {
-                      if (m.status === "completed") navigate({ to: "/result/$id", params: { id: m.id } });
-                      else if (m.status === "live") navigate({ to: "/play/$id", params: { id: m.id } });
-                      else navigate({ to: "/match/$id", params: { id: m.id } });
-                    } else {
-                      navigate({ to: "/join", search: { code: m.id } });
-                    }
-                  }} />
+                  <MatchRow
+                    key={m.id}
+                    m={m}
+                    youId={state.user.id}
+                    onClick={() => {
+                      if (m.hostId === state.user.id || m.opponentId === state.user.id) {
+                        if (m.status === "completed") navigate({ to: "/result/$id", params: { id: m.id } });
+                        else if (m.status === "live") navigate({ to: "/play/$id", params: { id: m.id } });
+                        else navigate({ to: "/match/$id", params: { id: m.id } });
+                      } else {
+                        navigate({ to: "/join", search: { code: m.id } });
+                      }
+                    }}
+                  />
                 ))}
+
             {!loading && visibleMatches.length === 0 && (
-              <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-                {filter === "open" && <>No open duels. <Link to="/create" className="text-primary">Host one →</Link></>}
+              <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+                {filter === "open" && (
+                  <>
+                    No open duels.{" "}
+                    <Link to="/create" className="font-bold text-primary">Host one →</Link>
+                  </>
+                )}
                 {filter === "live" && <>No duels in play right now.</>}
-                {filter === "mine" && <>You haven't played yet. <Link to="/create" className="text-primary">Start one →</Link></>}
+                {filter === "mine" && (
+                  <>
+                    You haven't played yet.{" "}
+                    <Link to="/create" className="font-bold text-primary">Start one →</Link>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -195,7 +239,15 @@ function Lobby() {
   );
 }
 
-function MatchRow({ m, youId, onClick }: { m: ReturnType<typeof useStore>["state"]["matches"][number]; youId: string; onClick: () => void }) {
+function MatchRow({
+  m,
+  youId,
+  onClick,
+}: {
+  m: ReturnType<typeof useStore>["state"]["matches"][number];
+  youId: string;
+  onClick: () => void;
+}) {
   const youIn = m.hostId === youId || m.opponentId === youId;
   const statusBadge =
     m.status === "open"
@@ -217,23 +269,33 @@ function MatchRow({ m, youId, onClick }: { m: ReturnType<typeof useStore>["state
   return (
     <button
       onClick={onClick}
-      className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/20 p-4 text-left transition-colors hover:border-primary/40"
+      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-border bg-muted/20 p-3.5 text-left transition-all active:scale-[0.98] active:border-primary/40"
     >
-      <div className="flex items-center gap-3">
-        <AvatarMark seed={m.hostAvatarSeed} size={36} className="rounded-lg" />
-        <div>
+      <div className="flex min-w-0 items-center gap-3">
+        <AvatarMark seed={m.hostAvatarSeed} size={40} className="shrink-0 rounded-xl" />
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <p className="text-sm font-bold">{m.hostName}</p>
-            <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest ${statusBadge.cls}`}>
+            <p className="truncate text-sm font-bold">{m.hostName}</p>
+            <span
+              className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest ${statusBadge.cls}`}
+            >
               {statusBadge.label}
             </span>
           </div>
-          <p className="text-mono text-[10px] uppercase text-muted-foreground">
-            ₦{ngn(m.stake)} stake • <Mic className="inline size-2.5" /> voice
+          <p className="mt-0.5 flex items-center gap-1 text-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+            ₦{ngn(m.stake)} stake
+            <span className="text-muted-foreground/40">·</span>
+            <Mic className="size-2.5" /> voice
           </p>
         </div>
       </div>
-      <span className="rounded-lg bg-foreground px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-background">
+
+      <span className="shrink-0 text-right">
+        <span className="block text-mono text-[9px] uppercase tracking-widest text-muted-foreground">Pool</span>
+        <span className="text-display text-sm font-black text-naira">₦{ngn(prizePool(m.stake))}</span>
+      </span>
+
+      <span className="shrink-0 rounded-lg bg-foreground px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider text-background">
         {cta}
       </span>
     </button>

@@ -17,7 +17,7 @@ function MatchReady() {
   const { state, cancelMatch } = useStore();
   const navigate = useNavigate();
   const match = state.matches.find((m) => m.id === id);
-  const [muted, setMuted] = useState(false);
+  const [micOn, setMicOn] = useState(true);
   const [copied, setCopied] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -44,9 +44,13 @@ function MatchReady() {
   if (!match) {
     return (
       <MobileFrame withNav={false}>
-        <div className="px-5 py-10 text-center">
-          <p className="text-muted-foreground">Match not found.</p>
-          <Link to="/home" className="mt-4 inline-block text-primary">Back to lobby</Link>
+        <div className="grid min-h-[60vh] place-items-center px-5 text-center">
+          <div>
+            <p className="text-display text-xl font-bold">Match not found</p>
+            <Link to="/home" className="mt-4 inline-block text-sm text-primary underline">
+              Back to lobby
+            </Link>
+          </div>
         </div>
       </MobileFrame>
     );
@@ -64,7 +68,11 @@ function MatchReady() {
   const share = async () => {
     if (typeof navigator === "undefined" || !navigator.share) return copy();
     try {
-      await navigator.share({ title: `Esnaked ${match.id}`, text: `Join my ₦${ngn(match.stake)} duel`, url: inviteLink });
+      await navigator.share({
+        title: `Esnaked ${match.id}`,
+        text: `Join my ₦${ngn(match.stake)} duel`,
+        url: inviteLink,
+      });
     } catch {
       /* user cancelled */
     }
@@ -88,55 +96,62 @@ function MatchReady() {
 
   return (
     <MobileFrame withNav={false}>
-      <div className="space-y-6 px-5 py-4">
+      <div className="space-y-5 px-4 py-4">
         <div className="flex items-center justify-between">
-          <Link to="/home" className="grid size-10 place-items-center rounded-full border border-border">
+          <Link
+            to="/home"
+            aria-label="Back to lobby"
+            className="grid size-10 place-items-center rounded-full border border-border bg-muted/30"
+          >
             <ArrowLeft className="size-4" />
           </Link>
-          <span className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-            {match.id}
-          </span>
+          <span className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">{match.id}</span>
         </div>
 
-        <section className="relative overflow-hidden rounded-2xl border border-secondary/30 bg-card p-6 shadow-[var(--shadow-glow-secondary)]">
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-secondary via-primary to-secondary" />
-          <div className="mb-6 flex items-center justify-between">
-            <span className={`rounded border px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest ${
-              awaitingOpponent
-                ? "border-secondary/40 bg-secondary/10 text-secondary"
-                : "border-primary/40 bg-primary/10 text-primary"
-            }`}>
-              {awaitingOpponent ? "Waiting for opponent" : "Match Ready"}
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="size-2 animate-pulse rounded-full bg-danger" />
-              <span className="text-mono text-xs">VOICE ROOM</span>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-around gap-4">
-            <Side name={match.hostName} seed={match.hostAvatarSeed} />
-            <div className="flex flex-col items-center">
-              <span className="text-display text-3xl italic text-muted-foreground">VS</span>
-              <span className="mt-2 rounded bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
-                ₦{ngn(match.stake)}
+        <section className="edge-glow relative overflow-hidden rounded-3xl border border-secondary/25 bg-card p-6">
+          <div
+            aria-hidden
+            className="animate-glow-breathe pointer-events-none absolute -top-20 left-1/2 size-56 -translate-x-1/2 rounded-full bg-secondary/25 blur-3xl"
+          />
+          <div className="relative">
+            <div className="mb-6 flex items-center justify-between gap-2">
+              <span
+                className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest ${
+                  awaitingOpponent
+                    ? "border-secondary/40 bg-secondary/10 text-secondary"
+                    : "border-primary/40 bg-primary/10 text-primary"
+                }`}
+              >
+                {awaitingOpponent ? "Waiting for opponent" : "Match ready"}
               </span>
+              {/* Preference only — voice actually connects on the match screen. */}
+              <button
+                onClick={() => setMicOn((m) => !m)}
+                aria-pressed={micOn}
+                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest ${
+                  micOn ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-muted/30 text-muted-foreground"
+                }`}
+              >
+                {micOn ? <Mic className="size-3" /> : <MicOff className="size-3" />}
+                {micOn ? "Mic on" : "Mic off"}
+              </button>
             </div>
-            <Side name={opponentName} seed={opponentSeed} pending={awaitingOpponent} />
-          </div>
 
-          <div className="mt-6 flex items-center justify-between border-t border-white/5 pt-4">
-            <div>
-              <p className="text-mono text-[10px] uppercase text-muted-foreground">Prize Pool</p>
-              <p className="text-display text-2xl text-primary">₦{ngn(prizePool(match.stake))}</p>
+            <div className="flex items-center justify-around gap-3">
+              <Side name={match.hostName} seed={match.hostAvatarSeed} />
+              <div className="flex shrink-0 flex-col items-center">
+                <span className="text-display text-3xl font-black italic text-muted-foreground">VS</span>
+                <span className="mt-2 rounded-md bg-muted px-2 py-0.5 text-mono text-[10px] text-muted-foreground">
+                  ₦{ngn(match.stake)}
+                </span>
+              </div>
+              <Side name={opponentName} seed={opponentSeed} pending={awaitingOpponent} />
             </div>
-            <button
-              onClick={() => setMuted((m) => !m)}
-              className={`grid size-10 place-items-center rounded-full border ${muted ? "border-danger bg-danger/10 text-danger" : "border-primary bg-primary/10 text-primary"}`}
-              aria-label={muted ? "Unmute" : "Mute"}
-            >
-              {muted ? <MicOff className="size-4" /> : <Mic className="size-4" />}
-            </button>
+
+            <div className="mt-6 border-t border-border pt-4">
+              <p className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">Prize pool</p>
+              <p className="text-display text-3xl font-black text-naira">₦{ngn(prizePool(match.stake))}</p>
+            </div>
           </div>
         </section>
 
@@ -144,13 +159,22 @@ function MatchReady() {
           <section className="rounded-2xl border border-border bg-muted/20 p-4">
             <p className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">Invite link</p>
             <div className="mt-2 flex items-center gap-2">
-              <code className="flex-1 truncate rounded-lg bg-background px-3 py-2 text-mono text-xs">{inviteLink}</code>
-              <button onClick={copy} className="grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground">
+              <code className="min-w-0 flex-1 truncate rounded-lg bg-background px-3 py-2.5 text-mono text-xs">
+                {inviteLink}
+              </code>
+              <button
+                onClick={copy}
+                aria-label="Copy invite link"
+                className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"
+              >
                 {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
               </button>
             </div>
-            <button onClick={share} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-sm font-bold">
-              <Share2 className="size-4" /> Share Duel
+            <button
+              onClick={share}
+              className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-muted/25 text-sm font-bold"
+            >
+              <Share2 className="size-4" /> Share duel
             </button>
           </section>
         )}
@@ -159,15 +183,22 @@ function MatchReady() {
           <button
             onClick={onCancel}
             disabled={cancelling}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-danger/40 bg-danger/10 py-3 text-sm font-bold text-danger disabled:opacity-60"
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-danger/40 bg-danger/10 text-sm font-bold text-danger"
           >
             <X className="size-4" /> {cancelling ? "Cancelling…" : "Cancel & refund stake"}
           </button>
         )}
 
         {!awaitingOpponent && (
-          <div className="w-full rounded-2xl bg-primary py-5 text-center text-lg font-bold uppercase tracking-wider text-primary-foreground">
-            {countdown !== null ? `Starting in ${countdown}…` : "Get Ready"}
+          <div className="grid w-full place-items-center rounded-2xl bg-primary py-7 text-center text-primary-foreground">
+            {countdown !== null ? (
+              <>
+                <span className="text-display text-5xl font-black tabular-nums leading-none">{countdown}</span>
+                <span className="mt-1.5 text-mono text-[10px] uppercase tracking-widest opacity-80">Starting…</span>
+              </>
+            ) : (
+              <span className="text-lg font-bold uppercase tracking-wider">Get ready</span>
+            )}
           </div>
         )}
       </div>
@@ -177,8 +208,12 @@ function MatchReady() {
 
 function Side({ name, seed, pending }: { name: string; seed: string; pending?: boolean }) {
   return (
-    <div className="max-w-[110px] text-center">
-      <div className={`mb-2 inline-block rounded-2xl border-2 p-1 ${pending ? "border-dashed border-border" : "border-primary/40 bg-muted"}`}>
+    <div className="min-w-0 max-w-[110px] text-center">
+      <div
+        className={`mb-2 inline-block rounded-2xl border-2 p-1 ${
+          pending ? "border-dashed border-border" : "border-primary/40 bg-muted"
+        }`}
+      >
         {pending ? (
           <div className="grid size-14 place-items-center text-muted-foreground">
             <span className="animate-pulse text-2xl">…</span>
