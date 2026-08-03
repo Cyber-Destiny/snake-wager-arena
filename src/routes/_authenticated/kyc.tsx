@@ -15,6 +15,15 @@ export const Route = createFileRoute("/_authenticated/kyc")({
 
 type Status = "idle" | "submitting" | "success" | "error";
 
+// Identity verification is parked: players are told there is nothing to do
+// until we ask for it. The BVN and document flows below are untouched and come
+// back by flipping this to true — nothing needs rebuilding.
+//
+// Anyone already verified still sees their verified state, and anyone with a
+// submission already in review still sees its progress, so turning this off
+// never strands someone mid-flow.
+const VERIFICATION_OPEN = false;
+
 function KycPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -26,6 +35,9 @@ function KycPage() {
   const banksQ = useQuery({ queryKey: ["banks"], queryFn: () => banksFn() });
 
   const verified = meQ.data?.kycStatus === "verified";
+  // Someone mid-review keeps seeing their progress even while verification is
+  // parked, rather than being told there is nothing to do.
+  const pending = meQ.data?.kycStatus === "pending";
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -109,6 +121,28 @@ function KycPage() {
               className="mt-4 block rounded-xl bg-primary py-3 text-center text-sm font-bold uppercase text-primary-foreground"
             >
               Back to wallet
+            </Link>
+          </section>
+        ) : !VERIFICATION_OPEN && !pending ? (
+          <section className="rounded-2xl border border-border bg-muted/20 p-5">
+            <div className="flex items-center gap-3">
+              <ShieldCheck className="size-6 text-secondary" />
+              <p className="text-display text-lg font-black">Nothing to do here yet</p>
+            </div>
+
+            <p className="mt-3 text-sm text-muted-foreground">
+              You don't need to verify your identity right now — go ahead and play.
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              If it's ever required, we'll let you know in the app and by email, and walk you through it
+              step by step. There's nothing to prepare in the meantime.
+            </p>
+
+            <Link
+              to="/home"
+              className="mt-5 block rounded-xl bg-primary py-3 text-center text-sm font-bold uppercase text-primary-foreground"
+            >
+              Back to the lobby
             </Link>
           </section>
         ) : (

@@ -254,7 +254,11 @@ export const paystackRequestWithdrawal = createServerFn({ method: "POST" })
       supabaseAdmin.from("app_config").select("value").eq("key", "withdrawal_daily_cap_kobo").maybeSingle(),
     ]);
     if ((profile as any)?.is_suspended) throw new Error("Account suspended");
-    if ((profile as any)?.kyc_status !== "verified") throw new Error("Complete identity verification first");
+    // Identity verification is not currently required to withdraw. The payout
+    // still cannot go anywhere arbitrary: the bank account below must already
+    // have a Paystack recipient_code, meaning the account number was resolved
+    // and its real account name returned. Restore this line to require KYC:
+    //   if ((profile as any)?.kyc_status !== "verified") throw new Error("Complete identity verification first");
     if (!bank || !(bank as any).recipient_code) throw new Error("Bank account not found or unverified");
     if (!wallet || (wallet as any).balance_kobo < amount_kobo) throw new Error("Insufficient balance");
 

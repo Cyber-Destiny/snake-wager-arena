@@ -2,7 +2,7 @@ import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { useMemo, useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowDownToLine, ArrowUpFromLine, Plus, X, Wallet as WalletIcon, Shield, Landmark, ChevronRight } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Plus, X, Wallet as WalletIcon, Landmark, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { MobileFrame, SectionLabel } from "@/components/shell";
 import { useStore } from "@/lib/store";
@@ -47,7 +47,6 @@ function WalletPage() {
 
   const statusQ = useQuery({ queryKey: ["paymentsStatus"], queryFn: () => statusFn() });
   const banks = statusQ.data?.banks ?? [];
-  const kycVerified = statusQ.data?.kycStatus === "verified";
   const defaultBank = banks.find((b: any) => b.is_default) ?? banks[0];
 
   const [checking, setChecking] = useState(false);
@@ -152,10 +151,6 @@ function WalletPage() {
         return;
       }
       if (sheet === "withdraw") {
-        if (!kycVerified) {
-          toast.error("Complete identity verification first");
-          return;
-        }
         if (!defaultBank) {
           toast.error("Add a bank account first");
           return;
@@ -231,9 +226,12 @@ function WalletPage() {
           <div className="flex items-center gap-3">
             <Landmark className="size-5 text-primary" />
             <div>
-              <p className="text-sm font-bold">Banking & KYC</p>
+              <p className="text-sm font-bold">Banking</p>
+              {/* The verified/not-verified label was dropped with the KYC
+                  requirement — telling players they are "Not verified" when
+                  nothing asks them to verify only creates support tickets. */}
               <p className="text-mono text-[10px] text-muted-foreground">
-                {kycVerified ? "Verified" : "Not verified"} · {banks.length} bank{banks.length === 1 ? "" : "s"} saved
+                {banks.length} bank{banks.length === 1 ? "" : "s"} saved
               </p>
             </div>
           </div>
@@ -338,16 +336,10 @@ function WalletPage() {
               </button>
             </div>
 
-            {sheet === "withdraw" && !kycVerified && (
-              <div className="mb-3 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/5 p-3 text-xs">
-                <Shield className="size-4 shrink-0 text-danger" />
-                <div>
-                  <p className="font-bold">Verify identity first</p>
-                  <Link to="/banking" className="text-primary underline">Open Banking & KYC →</Link>
-                </div>
-              </div>
-            )}
-            {sheet === "withdraw" && kycVerified && !defaultBank && (
+            {/* The "verify identity first" notice was removed along with the
+                KYC requirement. A verified bank account is still needed, since
+                that is where the money actually goes. */}
+            {sheet === "withdraw" && !defaultBank && (
               <div className="mb-3 flex items-start gap-2 rounded-xl border border-border bg-muted/20 p-3 text-xs">
                 <Landmark className="size-4 shrink-0 text-primary" />
                 <div>
@@ -389,7 +381,7 @@ function WalletPage() {
             </p>
             <button
               onClick={submit}
-              disabled={submitting || (sheet === "withdraw" && (!kycVerified || !defaultBank))}
+              disabled={submitting || (sheet === "withdraw" && !defaultBank)}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-4 text-base font-bold uppercase text-primary-foreground disabled:opacity-60"
             >
               <Plus className="size-4" /> {submitting ? "Processing…" : sheet === "deposit" ? "Pay with Paystack" : "Confirm"}
