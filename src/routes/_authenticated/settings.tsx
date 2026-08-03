@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, Volume2, Bell, Shield, LogOut, ShieldCheck, UserCog, HelpCircle, MessageCircle, BadgeCheck } from "lucide-react";
+import { ArrowLeft, Volume2, Bell, LogOut, ShieldCheck, UserCog, HelpCircle, MessageCircle, BadgeCheck } from "lucide-react";
 import { MobileFrame, SectionLabel } from "@/components/shell";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
@@ -62,7 +62,9 @@ function SettingsPage() {
           <div className="space-y-2">
             <Toggle icon={Volume2} label="Sound effects" defaultOn />
             <Toggle icon={Bell} label="Push notifications" defaultOn />
-            <Toggle icon={Shield} label="Strict anti-cheat" defaultOn />
+            {/* "Strict anti-cheat" was removed: replay verification is applied
+                to every match by the server and is not optional, so offering it
+                as a switch implied players could turn it off. */}
           </div>
         </section>
 
@@ -109,18 +111,22 @@ function SettingsPage() {
               </span>
               <span className="text-mono text-[10px] uppercase text-muted-foreground">Open</span>
             </Link>
-            <Link
-              to="/admin"
-              className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/20 p-4"
-            >
-              <span className="flex items-center gap-3 text-sm font-bold">
-                <ShieldCheck className="size-4 text-secondary" />
-                {adminQ.data?.isAdmin ? "Admin dashboard" : "Admin access"}
-              </span>
-              <span className="text-mono text-[10px] uppercase text-muted-foreground">
-                {adminQ.data?.isAdmin ? "Open" : "Claim"}
-              </span>
-            </Link>
+            {/* Only shown to actual admins. This used to render for everyone as
+                "Admin access — Claim", which advertised a privilege escalation
+                that isn't one: claim_first_admin returns false once any admin
+                exists. Players had no way to know that. */}
+            {adminQ.data?.isAdmin && (
+              <Link
+                to="/admin"
+                className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/20 p-4"
+              >
+                <span className="flex items-center gap-3 text-sm font-bold">
+                  <ShieldCheck className="size-4 text-secondary" />
+                  Admin dashboard
+                </span>
+                <span className="text-mono text-[10px] uppercase text-muted-foreground">Open</span>
+              </Link>
+            )}
             <button onClick={logout} className="flex w-full items-center justify-between rounded-xl border border-danger/30 bg-danger/10 p-4 text-danger">
               <span className="flex items-center gap-3 text-sm font-bold">
                 <LogOut className="size-4" /> Log out

@@ -6,6 +6,7 @@ import { ArrowLeft, Loader2, ShieldCheck, ShieldAlert, ShieldX } from "lucide-re
 import { MobileFrame } from "@/components/shell";
 import { getMe } from "@/lib/api.functions";
 import { listBanks, verifyKycCombined } from "@/lib/paystack.functions";
+import { KycDocuments } from "@/components/kyc-documents";
 
 export const Route = createFileRoute("/_authenticated/kyc")({
   head: () => ({ meta: [{ title: "Identity verification — Esnaked" }] }),
@@ -116,6 +117,19 @@ function KycPage() {
               Required by Nigerian regulations for deposits and withdrawals. We verify your bank
               account and BVN through Paystack — your BVN is hashed, never stored in plain text.
             </p>
+
+            {/* Document review. Renders the pending panel once submitted, so it
+                sits above the BVN form and becomes the whole story while a
+                review is outstanding. */}
+            {meQ.data?.id && <KycDocuments userId={meQ.data.id} />}
+
+            <div className="flex items-center gap-3">
+              <span className="h-px flex-1 bg-border" />
+              <span className="text-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                or verify instantly with BVN
+              </span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
 
             <section className="space-y-3">
               <Field label="Full name (as on your BVN)">
