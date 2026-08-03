@@ -78,6 +78,27 @@ async function handleChargeSuccess(
     user_id: intent.user_id, title: "Deposit received",
     body: `₦${(intent.amount_kobo / 100).toLocaleString()} added to your wallet`,
   });
+
+  // Mirror to the affiliate portal if this player came from a referral link.
+  // Runs after the wallet is credited so a portal outage can never block funds.
+  try {
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("username, email, referred_by_code")
+      .eq("id", intent.user_id)
+      .maybeSingle();
+    if (profile?.referred_by_code && profile.username) {
+      const { reportDeposit } = await import("@/lib/partners-bridge.server");
+      await reportDeposit({
+        referralCode: profile.referred_by_code,
+        username: profile.username,
+        amountKobo: intent.amount_kobo,
+        email: profile.email,
+      });
+    }
+  } catch (e) {
+    console.error("[partners] deposit mirror failed", e);
+  }
 }
 
 async function handleTransferUpdate(supabaseAdmin: any, data: any, outcome: "success" | "failed") {

@@ -53,6 +53,12 @@ export const Route = createFileRoute("/api/public/hooks/affiliate-click")({
         } catch (e) {
           console.error("affiliate-click failed", e);
         }
+        // Mirror to the affiliate portal, which is the system of record for
+        // payouts. Awaited rather than fired-and-forgotten because serverless
+        // may kill the invocation the moment this response is returned; the
+        // client sends this as a keepalive beacon and never reads the reply.
+        const { reportClick } = await import("@/lib/partners-bridge.server");
+        await reportClick(payload.code);
         return new Response(null, {
           status: 204,
           headers: { "access-control-allow-origin": "*" },

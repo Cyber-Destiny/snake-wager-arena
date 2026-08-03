@@ -18,6 +18,11 @@ const randId = () => {
 export const TOS_VERSION = "2026-06-12";
 export const PRIVACY_VERSION = "2026-06-12";
 
+// Users whose referral has already been mirrored to the affiliate portal in
+// this process. Purely to avoid a redundant call on every getMe; it resets on
+// redeploy, and the portal rejects duplicates anyway, so a stale miss is free.
+const partnersSynced = new Set<string>();
+
 // ============ ME ============
 export const getMe = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -28,6 +33,23 @@ export const getMe = createServerFn({ method: "GET" })
       supabase.from("wallets").select("*").eq("user_id", userId).maybeSingle(),
       supabase.from("user_stats").select("*").eq("user_id", userId).maybeSingle(),
     ]);
+
+    // Mirror the referral registration to the affiliate portal. Deliberately
+    // not awaited: this is a hot path, and the deposit/wager mirrors register
+    // the player themselves if this one is cut short by the runtime.
+    const refCode = (profile as any)?.referred_by_code as string | null | undefined;
+    if (refCode && profile?.username && !partnersSynced.has(userId)) {
+      partnersSynced.add(userId);
+      const { reportSignup, mirror } = await import("./partners-bridge.server");
+      mirror(
+        reportSignup({
+          referralCode: refCode,
+          username: profile.username,
+          email: (profile as any)?.email ?? null,
+        }),
+      );
+    }
+
     return {
       id: userId,
       username: profile?.username ?? "player",
@@ -403,6 +425,29 @@ export const submitMatchResult = createServerFn({ method: "POST" })
       if (finErr) {
         await logServerError({ source: "server", route: "submitMatchResult/finalize", userId, message: finErr.message, meta: { matchId: match.id } });
         throw new Error(finErr.message);
+      }
+
+      // Both players staked `stake_kobo`, so both count as wagers for whoever
+      // referred them. Strictly after finalize, and never allowed to throw —
+      // the match is settled and payouts are done by this point.
+      try {
+        const participantIds = [match.host_id, match.opponent_id].filter(Boolean) as string[];
+        const { data: participants } = await supabaseAdmin
+          .from("profiles")
+          .select("id, username, email, referred_by_code")
+          .in("id", participantIds);
+        const { reportWager } = await import("./partners-bridge.server");
+        for (const p of participants ?? []) {
+          if (!p.referred_by_code || !p.username) continue;
+          await reportWager({
+            referralCode: p.referred_by_code,
+            username: p.username,
+            amountKobo: match.stake_kobo,
+            email: p.email,
+          });
+        }
+      } catch (e) {
+        console.error("[partners] wager mirror failed", e);
       }
     }
 
