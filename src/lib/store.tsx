@@ -11,7 +11,6 @@ import {
   cancelMatch as cancelMatchFn,
   submitMatchResult as submitMatchResultFn,
   listTransactions,
-  withdraw as withdrawFn,
   getLeaderboard,
   listNotifications,
   markAllNotificationsRead,
@@ -101,7 +100,6 @@ export function useStore() {
   const joinMatchSrv = useServerFn(joinMatchFn);
   const submitResultSrv = useServerFn(submitMatchResultFn);
   const cancelMatchSrv = useServerFn(cancelMatchFn);
-  const withdrawSrv = useServerFn(withdrawFn);
   const updateUsernameSrv = useServerFn(updateUsername);
   const markAllReadSrv = useServerFn(markAllNotificationsRead);
 
@@ -169,10 +167,9 @@ export function useStore() {
   return {
     state,
     loading: meQ.isLoading,
-    withdraw: async (amount: number, note?: string) => {
-      await withdrawSrv({ data: { amount, note } });
-      invalidateAll();
-    },
+    // withdraw() removed: the wallet screen calls requestWithdrawal from
+    // paystack.functions.ts directly, which enforces KYC, the daily cap and a
+    // verified bank recipient. Nothing consumed this.
     setUsername: async (username: string) => {
       const clean = username.replace(/^@/, "");
       await updateUsernameSrv({ data: { username: clean } });

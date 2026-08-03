@@ -1,0 +1,32 @@
+name: CI
+
+# Typecheck and test on every push and pull request. The engine tests are the
+# point: they pin the replay behaviour that decides who gets paid, so a change
+# that alters match outcomes should fail here rather than in production.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      # No lockfile guarantee across Lovable syncs, so fall back to a plain
+      # install rather than failing the run on a stale package-lock.
+      - name: Install
+        run: npm ci || npm install
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Test
+        run: npm test

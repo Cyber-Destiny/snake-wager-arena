@@ -143,6 +143,11 @@ function AdminPage() {
           <p className="text-xs text-muted-foreground">Review applications, manage affiliates, approve payouts.</p>
         </Link>
 
+        <Link to="/admin/integrity" className="block rounded-2xl border border-primary/40 bg-primary/10 p-4">
+          <p className="text-sm font-bold text-primary">Integrity →</p>
+          <p className="text-xs text-muted-foreground">Repeat opponents, shared bank accounts, possible collusion.</p>
+        </Link>
+
 
 
         <section>

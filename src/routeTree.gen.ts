@@ -20,6 +20,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedRivalsRouteImport } from './routes/_authenticated/rivals'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedPracticeRouteImport } from './routes/_authenticated/practice'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
@@ -36,6 +37,7 @@ import { Route as AuthenticatedResultIdRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedPlayIdRouteImport } from './routes/_authenticated/play.$id'
 import { Route as AuthenticatedMatchIdRouteImport } from './routes/_authenticated/match.$id'
 import { Route as AuthenticatedAffiliateDashboardRouteImport } from './routes/_authenticated/affiliate.dashboard'
+import { Route as AuthenticatedAdminIntegrityRouteImport } from './routes/_authenticated/admin.integrity'
 import { Route as AuthenticatedAdminAffiliatesRouteImport } from './routes/_authenticated/admin.affiliates'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as ApiPublicHooksPaystackWebhookRouteImport } from './routes/api/public/hooks/paystack-webhook'
@@ -96,6 +98,11 @@ const AuthenticatedSupportRoute = AuthenticatedSupportRouteImport.update({
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedRivalsRoute = AuthenticatedRivalsRouteImport.update({
+  id: '/rivals',
+  path: '/rivals',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
@@ -181,6 +188,12 @@ const AuthenticatedAffiliateDashboardRoute =
     path: '/affiliate/dashboard',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminIntegrityRoute =
+  AuthenticatedAdminIntegrityRouteImport.update({
+    id: '/integrity',
+    path: '/integrity',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminAffiliatesRoute =
   AuthenticatedAdminAffiliatesRouteImport.update({
     id: '/affiliates',
@@ -243,10 +256,12 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/practice': typeof AuthenticatedPracticeRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/rivals': typeof AuthenticatedRivalsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/support': typeof AuthenticatedSupportRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/admin/affiliates': typeof AuthenticatedAdminAffiliatesRoute
+  '/admin/integrity': typeof AuthenticatedAdminIntegrityRoute
   '/affiliate/dashboard': typeof AuthenticatedAffiliateDashboardRoute
   '/match/$id': typeof AuthenticatedMatchIdRoute
   '/play/$id': typeof AuthenticatedPlayIdRoute
@@ -278,10 +293,12 @@ export interface FileRoutesByTo {
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/practice': typeof AuthenticatedPracticeRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/rivals': typeof AuthenticatedRivalsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/support': typeof AuthenticatedSupportRoute
   '/wallet': typeof AuthenticatedWalletRoute
   '/admin/affiliates': typeof AuthenticatedAdminAffiliatesRoute
+  '/admin/integrity': typeof AuthenticatedAdminIntegrityRoute
   '/affiliate/dashboard': typeof AuthenticatedAffiliateDashboardRoute
   '/match/$id': typeof AuthenticatedMatchIdRoute
   '/play/$id': typeof AuthenticatedPlayIdRoute
@@ -315,10 +332,12 @@ export interface FileRoutesById {
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/practice': typeof AuthenticatedPracticeRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/_authenticated/rivals': typeof AuthenticatedRivalsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
   '/_authenticated/admin/affiliates': typeof AuthenticatedAdminAffiliatesRoute
+  '/_authenticated/admin/integrity': typeof AuthenticatedAdminIntegrityRoute
   '/_authenticated/affiliate/dashboard': typeof AuthenticatedAffiliateDashboardRoute
   '/_authenticated/match/$id': typeof AuthenticatedMatchIdRoute
   '/_authenticated/play/$id': typeof AuthenticatedPlayIdRoute
@@ -352,10 +371,12 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/practice'
     | '/profile'
+    | '/rivals'
     | '/settings'
     | '/support'
     | '/wallet'
     | '/admin/affiliates'
+    | '/admin/integrity'
     | '/affiliate/dashboard'
     | '/match/$id'
     | '/play/$id'
@@ -387,10 +408,12 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/practice'
     | '/profile'
+    | '/rivals'
     | '/settings'
     | '/support'
     | '/wallet'
     | '/admin/affiliates'
+    | '/admin/integrity'
     | '/affiliate/dashboard'
     | '/match/$id'
     | '/play/$id'
@@ -423,10 +446,12 @@ export interface FileRouteTypes {
     | '/_authenticated/notifications'
     | '/_authenticated/practice'
     | '/_authenticated/profile'
+    | '/_authenticated/rivals'
     | '/_authenticated/settings'
     | '/_authenticated/support'
     | '/_authenticated/wallet'
     | '/_authenticated/admin/affiliates'
+    | '/_authenticated/admin/integrity'
     | '/_authenticated/affiliate/dashboard'
     | '/_authenticated/match/$id'
     | '/_authenticated/play/$id'
@@ -533,6 +558,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/rivals': {
+      id: '/_authenticated/rivals'
+      path: '/rivals'
+      fullPath: '/rivals'
+      preLoaderRoute: typeof AuthenticatedRivalsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/profile': {
@@ -647,6 +679,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAffiliateDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/integrity': {
+      id: '/_authenticated/admin/integrity'
+      path: '/integrity'
+      fullPath: '/admin/integrity'
+      preLoaderRoute: typeof AuthenticatedAdminIntegrityRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/affiliates': {
       id: '/_authenticated/admin/affiliates'
       path: '/affiliates'
@@ -701,10 +740,12 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminAffiliatesRoute: typeof AuthenticatedAdminAffiliatesRoute
+  AuthenticatedAdminIntegrityRoute: typeof AuthenticatedAdminIntegrityRoute
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminAffiliatesRoute: AuthenticatedAdminAffiliatesRoute,
+  AuthenticatedAdminIntegrityRoute: AuthenticatedAdminIntegrityRoute,
 }
 
 const AuthenticatedAdminRouteWithChildren =
@@ -723,6 +764,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedPracticeRoute: typeof AuthenticatedPracticeRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedRivalsRoute: typeof AuthenticatedRivalsRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
   AuthenticatedWalletRoute: typeof AuthenticatedWalletRoute
@@ -745,6 +787,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedPracticeRoute: AuthenticatedPracticeRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedRivalsRoute: AuthenticatedRivalsRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,
   AuthenticatedWalletRoute: AuthenticatedWalletRoute,

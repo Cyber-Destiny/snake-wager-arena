@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Crown, Flame, Trophy } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Crown, Flame, Trophy, Swords } from "lucide-react";
 import { MobileFrame, SectionLabel } from "@/components/shell";
 import { AvatarMark } from "@/components/avatar-mark";
 import { PageHeader, EmptyState } from "@/components/ui-kit";
@@ -21,6 +21,18 @@ function LeaderboardPage() {
     <MobileFrame>
       <div className="space-y-7 px-4 py-5">
         <PageHeader title="Leaderboard" subtitle="All-time winnings across every duel." />
+
+        {/* The global board is unreachable for most players; a personal
+            head-to-head record is something they can actually win. */}
+        <Link
+          to="/rivals"
+          className="flex items-center justify-between rounded-2xl border border-secondary/40 bg-secondary/10 p-4"
+        >
+          <span className="flex items-center gap-2 text-sm font-bold text-secondary">
+            <Swords className="size-4" /> Your rivals
+          </span>
+          <span className="text-xs text-muted-foreground">Head-to-head records →</span>
+        </Link>
 
         {ranked.length === 0 ? (
           <EmptyState

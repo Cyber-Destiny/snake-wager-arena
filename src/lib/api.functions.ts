@@ -505,34 +505,19 @@ export const listTransactions = createServerFn({ method: "GET" })
 
 
 
-// Withdrawals now go to a queue for manual review. Funds are reserved (debited) only on admin approval.
-export const requestWithdrawal = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { amount: number; bankName: string; accountNumber: string; accountName: string }) =>
-    z
-      .object({
-        amount: z.number().int().min(500).max(10_000_000),
-        bankName: z.string().trim().min(2).max(80),
-        accountNumber: z.string().trim().regex(/^\d{8,12}$/, "Enter a valid account number"),
-        accountName: z.string().trim().min(2).max(120),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await enforceRateLimit(context.supabase, context.userId, "wallet_withdraw");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", context.userId).maybeSingle();
-    const kobo = toKobo(data.amount);
-    if (!w || w.balance_kobo < kobo) throw new Error("Insufficient balance");
-    const { data: pending } = await supabaseAdmin
-      .from("withdrawal_requests").select("id").eq("user_id", context.userId).eq("status", "pending").maybeSingle();
-    if (pending) throw new Error("You already have a pending withdrawal");
-    await supabaseAdmin.from("withdrawal_requests").insert({
-      user_id: context.userId, amount_kobo: kobo,
-      bank_name: data.bankName, account_number: data.accountNumber, account_name: data.accountName,
-    } as any);
-    return { ok: true };
-  });
+// NOTE: requestWithdrawal() and withdraw() used to live here and were removed.
+//
+// Both predated the Paystack payout flow and neither checked KYC status, the
+// daily withdrawal cap, or account suspension; requestWithdrawal additionally
+// took bank details straight from the request body, so a payout could be aimed
+// at an account that was never resolved through Paystack. Nothing in the UI
+// called them any more, but createServerFn keeps exporting an HTTP endpoint
+// whether or not a component uses it, so they stayed reachable by any
+// authenticated caller and dropped rows into the same admin review queue as
+// legitimate requests — indistinguishable to whoever approved them.
+//
+// The supported path is requestWithdrawal in paystack.functions.ts, which
+// enforces all three checks plus a verified recipient_code.
 
 export const listMyWithdrawals = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -541,26 +526,6 @@ export const listMyWithdrawals = createServerFn({ method: "GET" })
       .from("withdrawal_requests").select("*")
       .eq("user_id", context.userId).order("created_at", { ascending: false });
     return data ?? [];
-  });
-
-// Kept for backwards-compat with existing wallet UI; routes to queue.
-export const withdraw = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { amount: number; note?: string }) =>
-    z.object({ amount: z.number().int().min(500).max(10_000_000), note: z.string().max(100).optional() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await enforceRateLimit(context.supabase, context.userId, "wallet_withdraw");
-    // Treat note as "BankName ****1234" for demo path; production uses requestWithdrawal.
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: w } = await supabaseAdmin.from("wallets").select("balance_kobo").eq("user_id", context.userId).maybeSingle();
-    const kobo = toKobo(data.amount);
-    if (!w || w.balance_kobo < kobo) throw new Error("Insufficient balance");
-    await supabaseAdmin.from("withdrawal_requests").insert({
-      user_id: context.userId, amount_kobo: kobo,
-      bank_name: data.note ?? "Bank transfer", account_number: "0000000000", account_name: "Pending KYC",
-    } as any);
-    return { ok: true };
   });
 
 // ============ LEADERBOARD ============
